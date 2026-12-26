@@ -1,0 +1,194 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en-IN', 'hi-IN', 'te-IN'];
+    }
+
+    function isValidStringList(items, maxCount) {
+      return items is list
+        && items.size() <= maxCount
+        && (items.size() == 0 || (items[0] is string && items[0].size() <= 80));
+    }
+
+    // Validation blueprint: UserPreference
+    function isValidUserPreference(data, expectedUid) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'language',
+          'speechRate',
+          'autoSpeak',
+          'highContrast',
+          'largeText',
+          'saveHistoryConsent',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'language',
+          'speechRate',
+          'autoSpeak',
+          'highContrast',
+          'largeText',
+          'saveHistoryConsent',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == expectedUid
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && isValidLanguage(data.language)
+        && data.speechRate is number
+        && data.speechRate >= 0.7
+        && data.speechRate <= 1.5
+        && data.autoSpeak is bool
+        && data.highContrast is bool
+        && data.largeText is bool
+        && data.saveHistoryConsent is bool
+        && data.updatedAt == request.time;
+    }
+
+    // Validation blueprint: ScanRecord (text-only, never raw images)
+    function isValidScanRecord(data) {
+      return data.keys().hasAll([
+          'userId',
+          'sourceType',
+          'category',
+          'confidence',
+          'originalText',
+          'instructionEn',
+          'instructionTranslated',
+          'targetLanguage',
+          'arrows',
+          'symbols',
+          'providerSummary',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'sourceType',
+          'category',
+          'confidence',
+          'originalText',
+          'instructionEn',
+          'instructionTranslated',
+          'targetLanguage',
+          'arrows',
+          'symbols',
+          'providerSummary',
+          'createdAt'
+        ])
+        && data.userId is string
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.sourceType in ['camera', 'upload', 'notice', 'sample']
+        && data.category in ['exit', 'entrance', 'platform', 'warning', 'stop', 'direction', 'notice', 'general', 'unclear']
+        && data.confidence in ['high', 'medium', 'low']
+        && data.originalText is string
+        && data.originalText.size() <= 2000
+        && data.instructionEn is string
+        && data.instructionEn.size() <= 2000
+        && data.instructionTranslated is string
+        && data.instructionTranslated.size() <= 2000
+        && isValidLanguage(data.targetLanguage)
+        && isValidStringList(data.arrows, 10)
+        && isValidStringList(data.symbols, 10)
+        && data.providerSummary is string
+        && data.providerSummary.size() <= 200
+        && data.createdAt == request.time;
+    }
+
+    // Validation blueprint: UserFeedback
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['userId', 'category', 'message', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'category', 'message', 'createdAt'])
+        && data.userId is string
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.category in ['recognition', 'audio', 'accessibility', 'general']
+        && data.message is string
+        && data.message.size() >= 5
+        && data.message.size() <= 1000
+        && data.createdAt == request.time;
+    }
+
+    // Private per-user accessibility settings
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserPreference(incoming(), userId);
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserPreference(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'language',
+          'speechRate',
+          'autoSpeak',
+          'highContrast',
+          'largeText',
+          'saveHistoryConsent',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid;
+    }
+
+    // Per-user consent-saved scan history (no updates allowed to preserve audit integrity)
+    match /scans/{scanId} {
+      allow get: if isSignedIn() && isValidId(scanId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(scanId)
+        && isValidScanRecord(incoming());
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(scanId) && existing().userId == request.auth.uid;
+    }
+
+    // User feedback submissions (owner-scoped create/read/delete)
+    match /feedback/{feedbackId} {
+      allow get: if isSignedIn() && isValidId(feedbackId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(feedbackId)
+        && isValidFeedback(incoming());
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(feedbackId) && existing().userId == request.auth.uid;
+    }
+  }
+}

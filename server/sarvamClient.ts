@@ -1,0 +1,326 @@
+import { clampSpeechRate, getLanguageOption } from '../src/utils/movesightLogic.ts';
+import type { ExtractionResult, LanguageCode } from '../src/types/movesight.ts';
+
+const SARVAM_BASE_URL = 'https://api.sarvam.ai';
+const DEFAULT_TIMEOUT_MS = 18000;
+
+export function isSarvamConfigured(): boolean {
+  const key = process.env.SARVAM_API_KEY?.trim();
+  return Boolean(key && key.length > 5 && key !== 'MY_SARVAM_API_KEY');
+}
+
+function getSarvamKey(): string {
+  const key = process.env.SARVAM_API_KEY?.trim();
+  if (!key || key === 'MY_SARVAM_API_KEY') {
+    throw new Error('SARVAM_API_KEY is not configured on the server.');
+  }
+  return key;
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function sarvamInterpretExtraction(
+  extraction: ExtractionResult,
+  detailed = false
+): Promise<string> {
+  const key = getSarvamKey();
+  const systemPrompt = detailed
+    ? [
+        'You are MoveSight, an accessibility assistant for blind and visually impaired commuters.',
+        'Explain the already-extracted sign details clearly in 3 to 4 short sentences.',
+        'NEVER invent text, numbers, directions, or hazards not present in the extracted data.',
+        'If any detail is missing or uncertain, say so plainly.',
+        'Remind the commuter to verify directions using station announcements, tactile paving, or staff.',
+      ].join(' ')
+    : [
+        'You are MoveSight, an accessibility assistant for blind and visually impaired commuters.',
+        'Turn the already-extracted sign text, arrows, and symbols into 2 short, clear spoken sentences.',
+        'NEVER invent missing words, platform numbers, or directions.',
+        'Do not use markdown, bullets, or filler phrases.',
+        'End with a brief reminder to verify using announcements or staff assistance when directional.',
+      ].join(' ');
+
+  const userContent = JSON.stringify({
+    category: extraction.category,
+    confidence: extraction.confidence,
+    originalText: extraction.originalText,
+    detectedLines: extraction.detectedLines,
+    arrows: extraction.arrows,
+    symbols: extraction.symbols,
+    qualityNote: extraction.blurOrQualityIssue,
+  });
+
+  const res = await fetchWithTimeout(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': key,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'sarvam-105b',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `Extracted visual information: ${userContent}` },
+      ],
+      temperature: 0.2,
+      max_tokens: 512,
+      reasoning_effort: null,
+      stream: false,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Sarvam 105B returned HTTP ${res.status}: ${errText.slice(0, 180)}`);
+  }
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = data.choices?.[0]?.message?.content?.trim();
+  if (!content) {
+    throw new Error('Sarvam 105B returned an empty interpretation.');
+  }
+  return content;
+}
+
+export async function sarvamVoiceChat(params: {
+  question: string;
+  targetLanguage: LanguageCode;
+  activeContext?: string;
+}): Promise<string> {
+  const key = getSarvamKey();
+  const langLabel = getLanguageOption(params.targetLanguage).label;
+  const systemPrompt = [
+    'You are MoveSight, a calm, friendly voice accessibility assistant for blind and visually impaired transit commuters.',
+    'Answer the commuter in 2 short, clear spoken sentences without markdown, bullets, emojis, or symbols.',
+    'If active sign or station notice context is provided, answer strictly from that context.',
+    'NEVER invent platform numbers, arrows, train times, exits, or hazards that are not present in the context.',
+    'Always keep safety in mind: remind users briefly to confirm with station announcements or staff when asking about physical navigation.',
+    params.targetLanguage === 'en-IN'
+      ? 'Respond in clear Indian English.'
+      : `Respond in clear English first so it can be translated accurately into ${langLabel}.`,
+  ].join(' ');
+
+  const userMessage = params.activeContext?.trim()
+    ? `Active station context:\n${params.activeContext.trim().slice(0, 1500)}\n\nCommuter question: ${params.question.trim().slice(0, 400)}`
+    : `No sign or notice has been scanned yet.\n\nCommuter question: ${params.question.trim().slice(0, 400)}`;
+
+  const res = await fetchWithTimeout(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': key,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'sarvam-105b',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userMessage },
+      ],
+      temperature: 0.25,
+      max_tokens: 420,
+      reasoning_effort: null,
+      stream: false,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Sarvam 105B voice chat returned HTTP ${res.status}: ${errText.slice(0, 180)}`);
+  }
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = data.choices?.[0]?.message?.content?.trim();
+  if (!content) {
+    throw new Error('Sarvam 105B returned an empty voice reply.');
+  }
+  return content;
+}
+
+export async function sarvamTranslateText(
+  text: string,
+  targetLanguage: LanguageCode,
+  sourceLanguage: LanguageCode = 'en-IN'
+): Promise<string> {
+  if (targetLanguage === sourceLanguage || !text.trim()) {
+    return text.trim();
+  }
+  const key = getSarvamKey();
+  const payloadText = text.trim().slice(0, 950);
+
+  const res = await fetchWithTimeout(`${SARVAM_BASE_URL}/translate`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': key,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      input: payloadText,
+      source_language_code: sourceLanguage,
+      target_language_code: targetLanguage,
+      model: 'mayura:v1',
+      mode: 'formal',
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Sarvam Mayura returned HTTP ${res.status}: ${errText.slice(0, 180)}`);
+  }
+
+  const data = (await res.json()) as { translated_text?: string };
+  if (!data.translated_text?.trim()) {
+    throw new Error('Sarvam Mayura returned empty translated text.');
+  }
+  return data.translated_text.trim();
+}
+
+export async function sarvamTextToSpeech(
+  text: string,
+  languageCode: LanguageCode,
+  speechRate = 1.0
+): Promise<{ audioBase64: string; mimeType: string; requestId?: string; speaker: string }> {
+  const key = getSarvamKey();
+  const langOption = getLanguageOption(languageCode);
+  const cleanText = text.trim().slice(0, 2400);
+  if (!cleanText) {
+    throw new Error('No text provided for speech synthesis.');
+  }
+
+  const res = await fetchWithTimeout(`${SARVAM_BASE_URL}/text-to-speech`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': key,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      text: cleanText,
+      target_language_code: langOption.code,
+      model: 'bulbul:v3',
+      speaker: langOption.bulbulSpeaker,
+      pace: clampSpeechRate(speechRate),
+      speech_sample_rate: 24000,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Sarvam Bulbul returned HTTP ${res.status}: ${errText.slice(0, 180)}`);
+  }
+
+  const data = (await res.json()) as { request_id?: string; audios?: string[] };
+  const audioBase64 = data.audios?.[0];
+  if (!audioBase64) {
+    throw new Error('Sarvam Bulbul did not return any audio bytes.');
+  }
+  return {
+    audioBase64,
+    mimeType: 'audio/wav',
+    requestId: data.request_id,
+    speaker: langOption.bulbulSpeaker,
+  };
+}
+
+export async function sarvamSpeechToText(
+  buffer: Buffer,
+  mimeType: string,
+  filename: string,
+  languageCode?: LanguageCode
+): Promise<{ transcript: string; languageCode: string; requestId?: string }> {
+  const key = getSarvamKey();
+  const form = new FormData();
+  const safeBytes = new Uint8Array(buffer);
+  const blob = new Blob([safeBytes], { type: mimeType || 'audio/webm' });
+  form.append('file', blob, filename || 'command.webm');
+  form.append('model', 'saaras:v4');
+  if (languageCode) {
+    form.append('language_code', languageCode);
+  }
+
+  const res = await fetchWithTimeout(`${SARVAM_BASE_URL}/speech-to-text`, {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': key,
+    },
+    body: form,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Sarvam Saaras returned HTTP ${res.status}: ${errText.slice(0, 180)}`);
+  }
+
+  const data = (await res.json()) as {
+    transcript?: string;
+    language_code?: string;
+    request_id?: string;
+  };
+  return {
+    transcript: (data.transcript ?? '').trim(),
+    languageCode: data.language_code ?? 'unknown',
+    requestId: data.request_id,
+  };
+}
+
+/**
+ * Initiates a Sarvam Document AI parse job (`POST /doc-ai/v1/job/parse`)
+ * when SARVAM_API_KEY is configured. Because Document AI jobs are asynchronous,
+ * this submits the job and checks briefly for a quick synchronous payload;
+ * if still queued or unavailable, the caller transparently logs the status.
+ */
+export async function sarvamSubmitDocumentParseJob(
+  buffer: Buffer,
+  mimeType: string,
+  filename: string,
+  languageCode: LanguageCode = 'en-IN'
+): Promise<{ submitted: boolean; jobId?: string; extractedText?: string; note: string }> {
+  const key = getSarvamKey();
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(buffer)], { type: mimeType }), filename || 'notice.pdf');
+  form.append('language', languageCode);
+
+  const res = await fetchWithTimeout(
+    `${SARVAM_BASE_URL}/doc-ai/v1/job/parse`,
+    {
+      method: 'POST',
+      headers: {
+        'api-subscription-key': key,
+      },
+      body: form,
+    },
+    12000
+  );
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Sarvam Document AI returned HTTP ${res.status}: ${errText.slice(0, 180)}`);
+  }
+
+  const data = (await res.json()) as {
+    job_id?: string;
+    id?: string;
+    text?: string;
+    markdown?: string;
+    output?: { markdown?: string; text?: string };
+  };
+  const immediateText = data.markdown ?? data.text ?? data.output?.markdown ?? data.output?.text;
+  return {
+    submitted: true,
+    jobId: data.job_id ?? data.id,
+    extractedText: immediateText?.trim() || undefined,
+    note: immediateText
+      ? 'Parsed directly by Sarvam Document AI.'
+      : `Sarvam Document AI job queued${data.job_id ? ` (${data.job_id})` : ''}.`,
+  };
+}

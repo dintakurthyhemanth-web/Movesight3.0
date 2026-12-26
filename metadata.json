@@ -1,0 +1,6 @@
+{
+  "name": "MoveSight",
+  "description": "AI-powered accessibility assistant that converts station signs, arrows, warnings, and notices into clear spoken instructions in English, Hindi, and Telugu.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

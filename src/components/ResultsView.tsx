@@ -1,0 +1,400 @@
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  BookmarkCheck,
+  BookmarkPlus,
+  Camera,
+  CheckCircle2,
+  Loader2,
+  MessageSquare,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Square,
+} from 'lucide-react';
+import { VoiceWaveform } from './VoiceWaveform';
+import {
+  SUPPORTED_LANGUAGES,
+  formatProviderSummary,
+  getCategoryLabel,
+  getConfidenceLabel,
+  getLanguageOption,
+} from '../utils/movesightLogic';
+import type { LanguageCode, ScanAnalysisResponse, SpeechPhase } from '../types/movesight';
+
+interface ResultsViewProps {
+  result: ScanAnalysisResponse | null;
+  previewUrl: string | null;
+  isSpeaking: boolean;
+  speechPhase?: SpeechPhase;
+  activeSpeechProvider: string;
+  isTranslating: boolean;
+  isExplaining: boolean;
+  savedToHistory: boolean;
+  isSavingHistory: boolean;
+  isSignedIn: boolean;
+  saveHistoryConsent: boolean;
+  onSpeak: (text: string, lang: LanguageCode) => void;
+  onStopSpeech: () => void;
+  onTranslateTo: (lang: LanguageCode) => void;
+  onExplainAgain: () => void;
+  onSaveToHistory: () => void;
+  onScanAgain: () => void;
+  onAskByVoice?: () => void;
+  onSignInPrompt: () => void;
+}
+
+export function ResultsView({
+  result,
+  previewUrl,
+  isSpeaking,
+  speechPhase = 'idle',
+  activeSpeechProvider,
+  isTranslating,
+  isExplaining,
+  savedToHistory,
+  isSavingHistory,
+  isSignedIn,
+  saveHistoryConsent,
+  onSpeak,
+  onStopSpeech,
+  onTranslateTo,
+  onExplainAgain,
+  onSaveToHistory,
+  onScanAgain,
+  onAskByVoice,
+  onSignInPrompt,
+}: ResultsViewProps) {
+  if (!result) {
+    return (
+      <section className="mx-auto max-w-xl py-12 text-center">
+        <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-8">
+          <Camera className="mx-auto mb-4 h-10 w-10 text-[var(--ms-ink-muted)]" aria-hidden="true" />
+          <h1 className="text-2xl font-bold text-[var(--ms-ink)]">No scan result yet</h1>
+          <p className="mt-2 text-base text-[var(--ms-ink-muted)]">
+            Capture or upload a station sign photo to see recognised text and hear clear spoken instructions.
+          </p>
+          <button
+            type="button"
+            onClick={onScanAgain}
+            className="mt-6 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)]"
+          >
+            Open Camera Scanner
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const activeInstruction =
+    result.targetLanguage === 'en-IN' ? result.instructionEn : result.instructionTranslated;
+  const langOption = getLanguageOption(result.targetLanguage);
+  const categoryLabel = getCategoryLabel(result.extraction.category);
+  const confidenceLabel = getConfidenceLabel(result.extraction.confidence);
+
+  return (
+    <div className="space-y-6 pb-10">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <p className="text-sm font-medium text-[var(--ms-ink-muted)]">
+            {categoryLabel}
+            <span aria-hidden="true"> · </span>
+            {confidenceLabel}
+          </p>
+          <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[var(--ms-ink)]">
+            {result.isUnclear ? 'Please recapture this sign' : 'Results and Instructions'}
+          </h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={onScanAgain}
+          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-ink)] self-start sm:self-auto"
+        >
+          <Camera className="h-4 w-4" aria-hidden="true" />
+          Scan Another Sign
+        </button>
+      </div>
+
+      {/* Primary Clarity Banner */}
+      {result.isUnclear ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] p-5 text-[var(--ms-danger-ink)]"
+        >
+          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
+          <div className="space-y-1">
+            <h2 className="text-base font-bold">Could not recognise confidently</h2>
+            <p className="text-sm leading-relaxed">
+              MoveSight never guesses unreadable text, platform numbers, or directions. Hold the
+              camera steady in better light and capture again.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-start gap-3 rounded-2xl border border-[var(--ms-ok-border)] bg-[var(--ms-ok-bg)] p-4 text-[var(--ms-ok-ink)]">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <p className="text-sm font-medium">
+            Recognised with {confidenceLabel.toLowerCase()}. Read the spoken guidance below and verify with station announcements.
+          </p>
+        </div>
+      )}
+
+      {/* Main Split: Spoken Instruction + Original Captured Evidence */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Spoken Instruction Card */}
+        <section
+          aria-labelledby="spoken-instruction-heading"
+          className="space-y-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-7"
+        >
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <h2 id="spoken-instruction-heading" className="text-xl font-bold text-[var(--ms-ink)]">
+              Spoken instruction ({langOption.label})
+            </h2>
+
+            {/* Language segmented tabs */}
+            <div
+              role="group"
+              aria-label="Choose instruction language"
+              className="flex items-center gap-1 rounded-xl bg-[var(--ms-surface-muted)] p-1"
+            >
+              {SUPPORTED_LANGUAGES.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  disabled={isTranslating}
+                  onClick={() => onTranslateTo(opt.code)}
+                  className={`min-h-[40px] rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    result.targetLanguage === opt.code
+                      ? 'bg-[var(--ms-surface)] text-[var(--ms-accent)] shadow-sm'
+                      : 'text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
+                  }`}
+                >
+                  {opt.nativeLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            aria-live="polite"
+            className="min-h-[96px] rounded-xl bg-[var(--ms-canvas)] p-5 text-lg leading-relaxed font-medium text-[var(--ms-ink)] sm:text-xl"
+          >
+            {isTranslating ? (
+              <span className="inline-flex items-center gap-2 text-[var(--ms-ink-muted)]">
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                Translating instruction...
+              </span>
+            ) : (
+              activeInstruction
+            )}
+          </div>
+
+          {/* Primary Audio Playback Controls */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <button
+              type="button"
+              disabled={isTranslating}
+              onClick={() => onSpeak(activeInstruction, result.targetLanguage)}
+              className="ms-btn-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+            >
+              <Play className="h-5 w-5" aria-hidden="true" />
+              {isSpeaking ? 'Replay Audio' : 'Read Aloud'}
+            </button>
+
+            <button
+              type="button"
+              onClick={onStopSpeech}
+              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)]"
+            >
+              <Square className="h-4 w-4" aria-hidden="true" />
+              Stop
+            </button>
+
+            {!result.isUnclear && (
+              <button
+                type="button"
+                disabled={isExplaining}
+                onClick={onExplainAgain}
+                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-60"
+              >
+                {isExplaining ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                )}
+                Explain Again
+              </button>
+            )}
+          </div>
+
+          {/* Live Sarvam Waveform Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-3">
+            <div className="flex items-center gap-3">
+              <VoiceWaveform active={isSpeaking || speechPhase === 'speaking'} bars={12} size="sm" />
+              <span className="text-xs font-medium text-[var(--ms-ink-muted)]">
+                {speechPhase === 'synthesizing'
+                  ? 'Synthesizing Sarvam Bulbul v3 speech...'
+                  : isSpeaking && activeSpeechProvider
+                  ? `Speaking via ${activeSpeechProvider}`
+                  : 'Ready to speak via Sarvam Bulbul v3'}
+              </span>
+            </div>
+
+            {onAskByVoice && (
+              <button
+                type="button"
+                onClick={onAskByVoice}
+                className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[var(--ms-accent)] hover:underline whitespace-nowrap"
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Ask a follow-up by voice
+              </button>
+            )}
+          </div>
+
+          {/* Safety Note */}
+          <div className="flex items-start gap-2.5 border-t border-[var(--ms-border)] pt-4 text-sm text-[var(--ms-ink-muted)]">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ms-warn-border)]" aria-hidden="true" />
+            <p>{result.safetyNote}</p>
+          </div>
+
+          {/* Consent-based Save to History */}
+          <div className="flex flex-col gap-3 border-t border-[var(--ms-border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-[var(--ms-ink-muted)]">
+              {isSignedIn
+                ? saveHistoryConsent
+                  ? 'Only text results are saved—raw photos are never stored.'
+                  : 'Turn on history consent in Settings or save this text summary manually.'
+                : 'Sign in with Google in Scan History to save text-only results.'}
+            </p>
+            {isSignedIn ? (
+              <button
+                type="button"
+                disabled={savedToHistory || isSavingHistory}
+                onClick={onSaveToHistory}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap shrink-0 disabled:opacity-70"
+              >
+                {savedToHistory ? (
+                  <>
+                    <BookmarkCheck className="h-4 w-4 text-[var(--ms-ok-border)]" aria-hidden="true" />
+                    Saved
+                  </>
+                ) : (
+                  <>
+                    <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+                    {isSavingHistory ? 'Saving...' : 'Save to History'}
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSignInPrompt}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-2 text-sm font-semibold text-[var(--ms-accent)] whitespace-nowrap shrink-0"
+              >
+                Sign in to save
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Original Recognised Text & Photo Evidence */}
+        <aside className="space-y-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-5">
+          <h2 className="text-lg font-bold text-[var(--ms-ink)]">
+            Original recognised sign
+          </h2>
+
+          {previewUrl && (
+            <div className="overflow-hidden rounded-xl border border-[var(--ms-border)] bg-slate-950">
+              <img
+                src={previewUrl}
+                alt="Analyzed station sign photograph"
+                referrerPolicy="no-referrer"
+                className="max-h-[220px] w-full object-contain"
+              />
+            </div>
+          )}
+
+          <div className="space-y-3 text-sm">
+            <div>
+              <h3 className="font-semibold text-[var(--ms-ink-muted)]">Exact extracted text</h3>
+              <p className="mt-1 rounded-lg bg-[var(--ms-canvas)] p-3 font-mono text-sm text-[var(--ms-ink)]">
+                {result.extraction.originalText || 'No legible text detected'}
+              </p>
+            </div>
+
+            {result.extraction.arrows.length > 0 && (
+              <div>
+                <h3 className="font-semibold text-[var(--ms-ink-muted)]">Directional arrows</h3>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[var(--ms-ink)]">
+                  {result.extraction.arrows.map((arrow, idx) => {
+                    const low = arrow.toLowerCase();
+                    const ArrowIcon = low.includes('left')
+                      ? ArrowLeft
+                      : low.includes('up') || low.includes('straight') || low.includes('forward')
+                      ? ArrowUp
+                      : low.includes('down')
+                      ? ArrowDown
+                      : ArrowRight;
+                    const animClass = low.includes('left')
+                      ? 'ms-arrow-left'
+                      : low.includes('up') || low.includes('straight') || low.includes('forward')
+                      ? 'ms-arrow-up'
+                      : low.includes('down')
+                      ? 'ms-arrow-down'
+                      : 'ms-arrow-right';
+                    return (
+                      <span
+                        key={`${idx}-${arrow}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-2.5 py-1 text-xs font-semibold"
+                      >
+                        <ArrowIcon className={`h-4 w-4 text-[var(--ms-accent)] ${animClass}`} aria-hidden="true" />
+                        {arrow}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {result.extraction.symbols.length > 0 && (
+              <div>
+                <h3 className="font-semibold text-[var(--ms-ink-muted)]">Recognised symbols</h3>
+                <p className="mt-1 text-[var(--ms-ink)]">
+                  {result.extraction.symbols.join(' · ')}
+                </p>
+              </div>
+            )}
+
+            {result.targetLanguage !== 'en-IN' && (
+              <div>
+                <h3 className="font-semibold text-[var(--ms-ink-muted)]">English interpretation</h3>
+                <p className="mt-1 leading-relaxed text-[var(--ms-ink)]">
+                  {result.instructionEn}
+                </p>
+              </div>
+            )}
+
+            <div className="border-t border-[var(--ms-border)] pt-3">
+              <h3 className="text-xs font-semibold text-[var(--ms-ink-muted)]">Services used</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ms-ink-muted)]">
+                {formatProviderSummary(result.providers)}
+              </p>
+            </div>
+
+            {result.warnings.length > 0 && (
+              <div className="rounded-xl border border-[var(--ms-warn-border)] bg-[var(--ms-warn-bg)] p-3 text-xs text-[var(--ms-warn-ink)]">
+                {result.warnings.join(' ')}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

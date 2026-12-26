@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Private accessibility and language preferences for a signed-in MoveSight commuter.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Display name chosen for greeting in the app."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en-IN", "hi-IN", "te-IN"],
+          "description": "Preferred spoken and translated instruction language."
+        },
+        "speechRate": {
+          "type": "number",
+          "description": "Preferred playback speed between 0.7 and 1.5."
+        },
+        "autoSpeak": {
+          "type": "boolean",
+          "description": "Whether MoveSight automatically speaks results after analysis."
+        },
+        "highContrast": {
+          "type": "boolean",
+          "description": "Whether enhanced dark high-contrast mode is enabled."
+        },
+        "largeText": {
+          "type": "boolean",
+          "description": "Whether enlarged readable typography mode is enabled."
+        },
+        "saveHistoryConsent": {
+          "type": "boolean",
+          "description": "Explicit user consent to save text-only scan results to history."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last preference update."
+        }
+      },
+      "required": ["uid", "displayName", "language", "speechRate", "autoSpeak", "highContrast", "largeText", "saveHistoryConsent", "updatedAt"]
+    },
+    "ScanRecord": {
+      "title": "ScanRecord",
+      "description": "Text-only summary of a sign or station notice scan saved with user consent. Raw images are never stored.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who owns this scan."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["camera", "upload", "notice", "sample"],
+          "description": "How the image or document was provided."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["exit", "entrance", "platform", "warning", "stop", "direction", "notice", "general", "unclear"],
+          "description": "Classified transit sign or notice category."
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["high", "medium", "low"],
+          "description": "Visual recognition confidence level."
+        },
+        "originalText": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Exact text extracted from the sign or notice."
+        },
+        "instructionEn": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Safety-aware spoken instruction in English."
+        },
+        "instructionTranslated": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Translated instruction in the target language when selected."
+        },
+        "targetLanguage": {
+          "type": "string",
+          "enum": ["en-IN", "hi-IN", "te-IN"],
+          "description": "Language of the translated instruction."
+        },
+        "arrows": {
+          "type": "array",
+          "description": "Directional arrows detected on the sign (max 10)."
+        },
+        "symbols": {
+          "type": "array",
+          "description": "Transit or warning symbols detected (max 10)."
+        },
+        "providerSummary": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Summary of which AI services processed this scan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the scan was saved."
+        }
+      },
+      "required": ["userId", "sourceType", "category", "confidence", "originalText", "instructionEn", "instructionTranslated", "targetLanguage", "arrows", "symbols", "providerSummary", "createdAt"]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "Accessibility or accuracy feedback submitted by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the submitting user."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["recognition", "audio", "accessibility", "general"],
+          "description": "Topic of the feedback report."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000,
+          "description": "User feedback description."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when feedback was submitted."
+        }
+      },
+      "required": ["userId", "category", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "Private accessibility and language settings owned exclusively by userId."
+    },
+    "/scans/{scanId}": {
+      "schema": { "$ref": "#/entities/ScanRecord" },
+      "description": "Consent-saved, text-only scan records strictly isolated per signed-in user."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/UserFeedback" },
+      "description": "Accessibility and recognition quality feedback submitted by signed-in users."
+    }
+  }
+}

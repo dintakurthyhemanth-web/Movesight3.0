@@ -1,0 +1,343 @@
+import { useState } from 'react';
+import { CheckCircle2, LogIn, LogOut, MessageSquare, Volume2 } from 'lucide-react';
+import { VoiceWaveform } from './VoiceWaveform';
+import { SUPPORTED_LANGUAGES } from '../utils/movesightLogic';
+import type { BackendCapabilities, LanguageCode, SpeechPhase, UserPreferences } from '../types/movesight';
+
+interface SettingsViewProps {
+  preferences: UserPreferences;
+  onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
+  capabilities: BackendCapabilities | null;
+  userEmail: string | null;
+  speechPhase?: SpeechPhase;
+  onSignIn: () => void;
+  onSignOut: () => void;
+  onTestVoice: () => void;
+  onSubmitFeedback: (category: 'recognition' | 'audio' | 'accessibility' | 'general', message: string) => Promise<void>;
+}
+
+export function SettingsView({
+  preferences,
+  onUpdatePreferences,
+  capabilities,
+  userEmail,
+  speechPhase = 'idle',
+  onSignIn,
+  onSignOut,
+  onTestVoice,
+  onSubmitFeedback,
+}: SettingsViewProps) {
+  const [feedbackCategory, setFeedbackCategory] = useState<'recognition' | 'audio' | 'accessibility' | 'general'>('accessibility');
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleFeedbackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedbackError(null);
+    setFeedbackSent(false);
+    const trimmed = feedbackMessage.trim();
+    if (trimmed.length < 5) {
+      setFeedbackError('Please enter at least 5 characters of feedback.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await onSubmitFeedback(feedbackCategory, trimmed);
+      setFeedbackMessage('');
+      setFeedbackSent(true);
+    } catch (err) {
+      setFeedbackError(err instanceof Error ? err.message : 'Could not send feedback right now.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8 pb-10">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-[var(--ms-ink)]">Settings</h1>
+        <p className="mt-1.5 max-w-[60ch] text-base text-[var(--ms-ink-muted)]">
+          Customize language, speech speed, contrast, and text size to match your comfort and lighting environment.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Main Preferences */}
+        <section className="space-y-6 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-7">
+          <h2 className="text-xl font-bold text-[var(--ms-ink)]">Audio and display</h2>
+
+          <div className="space-y-2">
+            <label htmlFor="pref-language" className="block text-sm font-semibold text-[var(--ms-ink)]">
+              Default language
+            </label>
+            <select
+              id="pref-language"
+              value={preferences.language}
+              onChange={(e) => onUpdatePreferences({ language: e.target.value as LanguageCode })}
+              className="min-h-[48px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2.5 text-base font-medium text-[var(--ms-ink)]"
+            >
+              {SUPPORTED_LANGUAGES.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label} ({opt.nativeLabel})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="pref-speed" className="text-sm font-semibold text-[var(--ms-ink)]">
+                Speech speed
+              </label>
+              <span className="font-mono text-sm tabular-nums text-[var(--ms-accent)]">
+                {preferences.speechRate.toFixed(1)}×
+              </span>
+            </div>
+            <input
+              id="pref-speed"
+              type="range"
+              min={0.7}
+              max={1.5}
+              step={0.1}
+              value={preferences.speechRate}
+              onChange={(e) => onUpdatePreferences({ speechRate: Number(e.target.value) })}
+              className="h-3 w-full cursor-pointer accent-[var(--ms-accent)]"
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onTestVoice}
+                className="ms-btn-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
+              >
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+                Test Sarvam Voice Speed
+              </button>
+              <VoiceWaveform active={speechPhase === 'speaking'} bars={10} size="sm" />
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-[var(--ms-border)] pt-4">
+            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+              <div>
+                <span className="block text-base font-semibold text-[var(--ms-ink)]">
+                  Auto-speak results
+                </span>
+                <span className="block text-sm text-[var(--ms-ink-muted)]">
+                  Automatically read recognised instructions aloud after analysis.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={preferences.autoSpeak}
+                onChange={(e) => onUpdatePreferences({ autoSpeak: e.target.checked })}
+                className="h-6 w-6 shrink-0 accent-[var(--ms-accent)]"
+              />
+            </label>
+
+            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+              <div>
+                <span className="block text-base font-semibold text-[var(--ms-ink)]">
+                  Dark high-contrast theme
+                </span>
+                <span className="block text-sm text-[var(--ms-ink-muted)]">
+                  Switch between daylight crisp white and deep dark high-contrast surfaces.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={preferences.highContrast}
+                onChange={(e) => onUpdatePreferences({ highContrast: e.target.checked })}
+                className="h-6 w-6 shrink-0 accent-[var(--ms-accent)]"
+              />
+            </label>
+
+            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+              <div>
+                <span className="block text-base font-semibold text-[var(--ms-ink)]">
+                  Larger readable text
+                </span>
+                <span className="block text-sm text-[var(--ms-ink-muted)]">
+                  Increase text size across instructions, buttons, and menus.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={preferences.largeText}
+                onChange={(e) => onUpdatePreferences({ largeText: e.target.checked })}
+                className="h-6 w-6 shrink-0 accent-[var(--ms-accent)]"
+              />
+            </label>
+
+            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+              <div>
+                <span className="block text-base font-semibold text-[var(--ms-ink)]">
+                  Consent to save scan text
+                </span>
+                <span className="block text-sm text-[var(--ms-ink-muted)]">
+                  Allow signed-in history storage for text results only. Raw photos are never saved.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={preferences.saveHistoryConsent}
+                onChange={(e) => onUpdatePreferences({ saveHistoryConsent: e.target.checked })}
+                className="h-6 w-6 shrink-0 accent-[var(--ms-accent)]"
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* Account + Service Connections + Privacy */}
+        <aside className="space-y-6 lg:col-span-5">
+          <section className="space-y-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
+            <h2 className="text-lg font-bold text-[var(--ms-ink)]">Account</h2>
+            {userEmail ? (
+              <div className="space-y-3">
+                <p className="text-sm text-[var(--ms-ink-muted)]">
+                  Signed in as <span className="font-semibold text-[var(--ms-ink)]">{userEmail}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--ms-border)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)]"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-[var(--ms-ink-muted)]">
+                  Sign in with Google to keep your preferences and text-only scan history synced across devices.
+                </p>
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[var(--ms-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)]"
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  Sign in with Google
+                </button>
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
+            <h2 className="text-lg font-bold text-[var(--ms-ink)]">Connected AI services</h2>
+            <ul className="space-y-2 text-sm text-[var(--ms-ink-muted)]">
+              <li className="flex items-center justify-between gap-2">
+                <span>Vision OCR extraction</span>
+                <span className="font-semibold text-[var(--ms-ink)]">
+                  {capabilities?.geminiVisionConfigured ? 'Ready' : 'Not configured'}
+                </span>
+              </li>
+              <li className="flex items-center justify-between gap-2">
+                <span>Sarvam 105B interpretation</span>
+                <span className="font-semibold text-[var(--ms-ink)]">
+                  {capabilities?.sarvamServices.interpretation105b ? 'Connected' : 'Fallback active'}
+                </span>
+              </li>
+              <li className="flex items-center justify-between gap-2">
+                <span>Sarvam Bulbul v3 speech</span>
+                <span className="font-semibold text-[var(--ms-ink)]">
+                  {capabilities?.sarvamServices.ttsBulbul ? 'Connected' : 'Browser fallback'}
+                </span>
+              </li>
+              <li className="flex items-center justify-between gap-2">
+                <span>Sarvam Mayura v1 translation</span>
+                <span className="font-semibold text-[var(--ms-ink)]">
+                  {capabilities?.sarvamServices.translateMayura ? 'Connected' : 'Fallback active'}
+                </span>
+              </li>
+              <li className="flex items-center justify-between gap-2">
+                <span>Sarvam Saaras v4 voice input</span>
+                <span className="font-semibold text-[var(--ms-ink)]">
+                  {capabilities?.sarvamServices.sttSaaras ? 'Connected' : 'Browser fallback'}
+                </span>
+              </li>
+              <li className="flex items-center justify-between gap-2">
+                <span>Sarvam Document AI</span>
+                <span className="font-semibold text-[var(--ms-ink)]">
+                  {capabilities?.sarvamServices.documentAi ? 'Connected' : 'Gemini reader'}
+                </span>
+              </li>
+            </ul>
+            <p className="border-t border-[var(--ms-border)] pt-3 text-xs leading-relaxed text-[var(--ms-ink-muted)]">
+              API credentials remain strictly on the server. Privacy notice: uploaded images and voice clips are processed transiently and never stored permanently.
+            </p>
+          </section>
+        </aside>
+      </div>
+
+      {/* Feedback Form */}
+      <section className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
+        <div className="mb-4 flex items-center gap-2">
+          <MessageSquare className="h-5 w-5 text-[var(--ms-accent)]" aria-hidden="true" />
+          <h2 className="text-xl font-bold text-[var(--ms-ink)]">Send accessibility feedback</h2>
+        </div>
+
+        <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+          <div className="max-w-xs space-y-1.5">
+            <label htmlFor="feedback-category" className="block text-sm font-semibold text-[var(--ms-ink)]">
+              Topic
+            </label>
+            <select
+              id="feedback-category"
+              value={feedbackCategory}
+              onChange={(e) => setFeedbackCategory(e.target.value as typeof feedbackCategory)}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-2 text-sm font-medium text-[var(--ms-ink)]"
+            >
+              <option value="accessibility">Accessibility &amp; screen reader</option>
+              <option value="recognition">Sign recognition accuracy</option>
+              <option value="audio">Audio &amp; language quality</option>
+              <option value="general">General suggestion</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="feedback-message" className="block text-sm font-semibold text-[var(--ms-ink)]">
+              Your feedback
+            </label>
+            <textarea
+              id="feedback-message"
+              rows={3}
+              value={feedbackMessage}
+              onChange={(e) => setFeedbackMessage(e.target.value)}
+              placeholder="Tell us what worked well or what should be clearer..."
+              className="w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-3 text-base text-[var(--ms-ink)]"
+            />
+          </div>
+
+          {!userEmail && (
+            <p className="text-sm text-[var(--ms-ink-muted)]">
+              Sign in with Google above so we can save your feedback securely.
+            </p>
+          )}
+
+          {feedbackError && (
+            <p role="alert" className="text-sm font-medium text-[var(--ms-danger-ink)]">
+              {feedbackError}
+            </p>
+          )}
+
+          {feedbackSent && (
+            <p className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ms-ok-ink)]">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              Thank you — your feedback was saved.
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={isSubmitting || !userEmail}
+            className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)] disabled:opacity-50"
+          >
+            {isSubmitting ? 'Sending...' : 'Submit Feedback'}
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}
