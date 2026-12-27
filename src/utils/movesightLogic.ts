@@ -393,3 +393,38 @@ export function clampSpeechRate(rate: number): number {
   if (!Number.isFinite(rate)) return 1;
   return Math.min(1.5, Math.max(0.7, Math.round(rate * 10) / 10));
 }
+
+export function validateImageBufferSignature(
+  buffer: Uint8Array,
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp'
+): { valid: boolean; error?: string } {
+  if (!buffer || buffer.length < 32) {
+    return { valid: false, error: 'The uploaded image is empty or corrupted.' };
+  }
+  if (mimeType === 'image/jpeg') {
+    const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    return isJpeg ? { valid: true } : { valid: false, error: 'Invalid JPEG image header.' };
+  }
+  if (mimeType === 'image/png') {
+    const isPng =
+      buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+    return isPng ? { valid: true } : { valid: false, error: 'Invalid PNG image header.' };
+  }
+  if (mimeType === 'image/webp') {
+    const isRiff =
+      buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46;
+    const isWebp =
+      buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50;
+    return isRiff && isWebp ? { valid: true } : { valid: false, error: 'Invalid WebP image header.' };
+  }
+  return { valid: false, error: 'Unsupported image format.' };
+}
+
+export function stripMarkdownForSpeech(text: string): string {
+  return text
+    .replace(/[*_`#>]+/g, ' ')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+

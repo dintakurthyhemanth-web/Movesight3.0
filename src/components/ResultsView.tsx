@@ -15,6 +15,7 @@ import {
   RotateCcw,
   ShieldAlert,
   Square,
+  Upload,
 } from 'lucide-react';
 import { VoiceWaveform } from './VoiceWaveform';
 import {
@@ -49,6 +50,7 @@ interface ResultsViewProps {
   onExplainAgain: () => void;
   onSaveToHistory: () => void;
   onScanAgain: () => void;
+  onUploadAnother?: () => void;
   onAskByVoice?: () => void;
   onSignInPrompt: () => void;
   onQuickFeedback?: (category: FeedbackCategory, detail: string) => Promise<void>;
@@ -72,6 +74,7 @@ export function ResultsView({
   onExplainAgain,
   onSaveToHistory,
   onScanAgain,
+  onUploadAnother,
   onAskByVoice,
   onSignInPrompt,
   onQuickFeedback,
@@ -102,8 +105,8 @@ export function ResultsView({
   if (!result) {
     return (
       <section className="mx-auto max-w-xl py-12 text-center">
-        <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-8">
-          <Camera className="mx-auto mb-4 h-10 w-10 text-[var(--ms-ink-muted)]" aria-hidden="true" />
+        <div className="rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-8 shadow-lg">
+          <Camera className="mx-auto mb-4 h-11 w-11 text-[var(--ms-teal)]" aria-hidden="true" />
           <h1 className="text-2xl font-bold text-[var(--ms-ink)]">No scan result yet</h1>
           <p className="mt-2 text-base text-[var(--ms-ink-muted)]">
             Capture or upload a station sign photo to see recognised text and hear clear spoken instructions.
@@ -111,7 +114,7 @@ export function ResultsView({
           <button
             type="button"
             onClick={onScanAgain}
-            className="mt-6 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)]"
+            className="ms-btn-press mt-6 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
           >
             Open Camera Scanner
             <ArrowRight className="h-5 w-5" aria-hidden="true" />
@@ -131,10 +134,10 @@ export function ResultsView({
     <div className="space-y-6 pb-10">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm font-medium text-[var(--ms-ink-muted)]">
+          <p className="text-sm font-medium text-[var(--ms-teal)]">
             {categoryLabel}
             <span aria-hidden="true"> · </span>
-            {confidenceLabel}
+            <span className="text-[var(--ms-ink-muted)]">{confidenceLabel}</span>
           </p>
           <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[var(--ms-ink)]">
             {result.isUnclear ? 'Please recapture this sign' : 'Results and Instructions'}
@@ -144,9 +147,9 @@ export function ResultsView({
         <button
           type="button"
           onClick={onScanAgain}
-          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-ink)] self-start sm:self-auto"
+          className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-2 self-start rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)] sm:self-auto"
         >
-          <Camera className="h-4 w-4" aria-hidden="true" />
+          <Camera className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
           Scan Another Sign
         </button>
       </div>
@@ -155,15 +158,37 @@ export function ResultsView({
       {result.isUnclear ? (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] p-5 text-[var(--ms-danger-ink)]"
+          className="flex flex-col gap-4 rounded-2xl border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] p-5 text-[var(--ms-danger-ink)] sm:flex-row sm:items-center sm:justify-between"
         >
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
-          <div className="space-y-1">
-            <h2 className="text-base font-bold">Could not recognise confidently</h2>
-            <p className="text-sm leading-relaxed">
-              MoveSight never guesses unreadable text, platform numbers, or directions. Hold the
-              camera steady in better light and capture again.
-            </p>
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
+            <div className="space-y-1">
+              <h2 className="text-base font-bold">Could not recognise confidently</h2>
+              <p className="text-sm leading-relaxed">
+                MoveSight never guesses unreadable text, platform numbers, or directions. Hold the
+                camera steady in better light and capture again, or upload a clearer photo.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onScanAgain}
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-sm font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
+            >
+              <Camera className="h-4 w-4" aria-hidden="true" />
+              Retake Photo
+            </button>
+            {onUploadAnother && (
+              <button
+                type="button"
+                onClick={onUploadAnother}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-[#0B1026]/80 px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)]"
+              >
+                <Upload className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
+                Upload Photo
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -180,7 +205,7 @@ export function ResultsView({
         {/* Spoken Instruction Card */}
         <section
           aria-labelledby="spoken-instruction-heading"
-          className="space-y-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-7"
+          className="space-y-5 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-7"
         >
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <h2 id="spoken-instruction-heading" className="text-xl font-bold text-[var(--ms-ink)]">
@@ -197,7 +222,7 @@ export function ResultsView({
                 value={result.targetLanguage}
                 disabled={isTranslating}
                 onChange={(e) => onTranslateTo(e.target.value as LanguageCode)}
-                className={`min-h-[40px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-3 py-1.5 text-sm font-semibold text-[var(--ms-ink)] ${langOption.fontClass}`}
+                className={`min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-2 text-sm font-semibold text-[var(--ms-ink)] ${langOption.fontClass}`}
               >
                 {SUPPORTED_LANGUAGES.map((opt) => (
                   <option key={opt.code} value={opt.code}>
@@ -210,11 +235,11 @@ export function ResultsView({
 
           <div
             aria-live="polite"
-            className={`min-h-[96px] rounded-xl bg-[var(--ms-canvas)] p-5 text-lg leading-relaxed font-medium text-[var(--ms-ink)] sm:text-xl ${langOption.fontClass}`}
+            className={`min-h-[96px] rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-5 text-lg font-medium leading-relaxed text-[var(--ms-ink)] sm:text-xl ${langOption.fontClass}`}
           >
             {isTranslating ? (
               <span className="inline-flex items-center gap-2 text-[var(--ms-ink-muted)]">
-                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-5 w-5 animate-spin text-[var(--ms-accent)]" aria-hidden="true" />
                 Translating instruction...
               </span>
             ) : (
@@ -227,8 +252,9 @@ export function ResultsView({
             <button
               type="button"
               disabled={isTranslating}
+              aria-busy={speechPhase === 'synthesizing'}
               onClick={() => onSpeak(activeInstruction, result.targetLanguage)}
-              className="ms-btn-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+              className="ms-btn-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
             >
               <Play className="h-5 w-5" aria-hidden="true" />
               {isSpeaking ? 'Replay Audio' : 'Read Aloud'}
@@ -237,7 +263,7 @@ export function ResultsView({
             <button
               type="button"
               onClick={onStopSpeech}
-              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)]"
+              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)]"
             >
               <Square className="h-4 w-4" aria-hidden="true" />
               Stop
@@ -248,12 +274,12 @@ export function ResultsView({
                 type="button"
                 disabled={isExplaining}
                 onClick={onExplainAgain}
-                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-60"
+                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)] disabled:opacity-60"
               >
                 {isExplaining ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <RotateCcw className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
                 )}
                 Explain Again
               </button>
@@ -277,7 +303,7 @@ export function ResultsView({
               <button
                 type="button"
                 onClick={onAskByVoice}
-                className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[var(--ms-accent)] hover:underline whitespace-nowrap"
+                className="inline-flex min-h-[48px] items-center gap-1.5 px-2 text-xs font-semibold text-[var(--ms-teal)] hover:underline whitespace-nowrap"
               >
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                 Ask a follow-up by voice
@@ -287,7 +313,7 @@ export function ResultsView({
 
           {/* Safety Note */}
           <div className="flex items-start gap-2.5 border-t border-[var(--ms-border)] pt-4 text-sm text-[var(--ms-ink-muted)]">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ms-warn-border)]" aria-hidden="true" />
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ms-accent)]" aria-hidden="true" />
             <p>{result.safetyNote}</p>
           </div>
 
@@ -305,11 +331,11 @@ export function ResultsView({
                 type="button"
                 disabled={savedToHistory || isSavingHistory}
                 onClick={onSaveToHistory}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap shrink-0 disabled:opacity-70"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)] whitespace-nowrap shrink-0 disabled:opacity-70"
               >
                 {savedToHistory ? (
                   <>
-                    <BookmarkCheck className="h-4 w-4 text-[var(--ms-ok-border)]" aria-hidden="true" />
+                    <BookmarkCheck className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
                     Saved
                   </>
                 ) : (
@@ -323,7 +349,7 @@ export function ResultsView({
               <button
                 type="button"
                 onClick={onSignInPrompt}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-2 text-sm font-semibold text-[var(--ms-accent)] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ms-accent)] hover:border-[var(--ms-accent)] whitespace-nowrap shrink-0"
               >
                 Sign in to save
               </button>
@@ -348,14 +374,14 @@ export function ResultsView({
                     type="button"
                     disabled={sendingFeedback}
                     onClick={() => handleReport(item.category, item.label)}
-                    className="rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] disabled:opacity-60"
+                    className="min-h-[44px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] disabled:opacity-60"
                   >
                     {item.label}
                   </button>
                 ))}
               </div>
               {quickStatus && (
-                <p aria-live="polite" className="text-xs font-medium text-[var(--ms-accent)]">
+                <p aria-live="polite" className="text-xs font-medium text-[var(--ms-teal)]">
                   {quickStatus}
                 </p>
               )}
@@ -364,13 +390,13 @@ export function ResultsView({
         </section>
 
         {/* Original Recognised Text & Photo Evidence */}
-        <aside className="space-y-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-5">
+        <aside className="space-y-5 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-5">
           <h2 className="text-lg font-bold text-[var(--ms-ink)]">
             Original recognised sign
           </h2>
 
           {previewUrl && (
-            <div className="overflow-hidden rounded-xl border border-[var(--ms-border)] bg-slate-950">
+            <div className="overflow-hidden rounded-xl border border-[var(--ms-border)] bg-[#060919]">
               <img
                 src={previewUrl}
                 alt="Analyzed station sign photograph"
@@ -383,9 +409,18 @@ export function ResultsView({
           <div className="space-y-3 text-sm">
             <div>
               <h3 className="font-semibold text-[var(--ms-ink-muted)]">Exact extracted text</h3>
-              <p className="mt-1 rounded-lg bg-[var(--ms-canvas)] p-3 font-mono text-sm text-[var(--ms-ink)]">
+              <p className="mt-1 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-3 font-mono text-sm text-[var(--ms-ink)]">
                 {result.extraction.originalText || 'No legible text detected'}
               </p>
+              {result.extraction.detectedLines.length > 1 && (
+                <ul className="mt-2 space-y-1 text-xs text-[var(--ms-ink-muted)]">
+                  {result.extraction.detectedLines.map((line, i) => (
+                    <li key={`${i}-${line}`} className="rounded-lg bg-[var(--ms-canvas)]/70 px-2.5 py-1 font-mono text-[var(--ms-ink)]">
+                      Line {i + 1}: {line}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             {result.extraction.arrows.length > 0 && (
@@ -442,14 +477,14 @@ export function ResultsView({
 
             {result.knowledgeHits && result.knowledgeHits.length > 0 && (
               <div className="border-t border-[var(--ms-border)] pt-3">
-                <h3 className="text-xs font-semibold text-[var(--ms-accent)]">
+                <h3 className="text-xs font-semibold text-[var(--ms-teal)]">
                   Verified transit term guidance
                 </h3>
                 <ul className="mt-1.5 space-y-1.5">
                   {result.knowledgeHits.map((hit) => (
                     <li
                       key={hit.id}
-                      className="rounded-lg bg-[var(--ms-canvas)] px-3 py-2 text-xs text-[var(--ms-ink-muted)]"
+                      className="rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-2 text-xs text-[var(--ms-ink-muted)]"
                     >
                       <span className="font-semibold text-[var(--ms-ink)]">{hit.label}: </span>
                       {hit.meaning}
@@ -464,6 +499,11 @@ export function ResultsView({
               <p className="mt-1 text-xs leading-relaxed text-[var(--ms-ink-muted)]">
                 {formatProviderSummary(result.providers)}
               </p>
+              {result.preprocessingNote && (
+                <p className="mt-1 text-xs text-[var(--ms-teal)]">
+                  Preprocessing: {result.preprocessingNote}
+                </p>
+              )}
             </div>
 
             {result.warnings.length > 0 && (

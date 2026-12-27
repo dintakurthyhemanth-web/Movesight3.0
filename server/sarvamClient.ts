@@ -1,4 +1,9 @@
-import { clampSpeechRate, getLanguageOption, isSupportedSpeaker } from '../src/utils/movesightLogic.ts';
+import {
+  clampSpeechRate,
+  getLanguageOption,
+  isSupportedSpeaker,
+  stripMarkdownForSpeech,
+} from '../src/utils/movesightLogic.ts';
 import type { BulbulSpeaker, ExtractionResult, LanguageCode } from '../src/types/movesight.ts';
 
 const SARVAM_BASE_URL = 'https://api.sarvam.ai';
@@ -17,14 +22,35 @@ function getSarvamKey(): string {
   return key;
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
+const TRANSIENT_HTTP_STATUSES = new Set([502, 503, 504]);
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  retries = 1
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, { ...init, signal: controller.signal });
+      if (!TRANSIENT_HTTP_STATUSES.has(response.status) || attempt === retries) {
+        return response;
+      }
+      lastError = new Error(`Transient HTTP ${response.status} from Sarvam API.`);
+    } catch (err) {
+      lastError = err;
+      if (attempt === retries) {
+        throw err;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 450 * (attempt + 1)));
   }
+  throw lastError instanceof Error ? lastError : new Error('Sarvam API request failed.');
 }
 
 export async function sarvamInterpretExtraction(
@@ -89,7 +115,7 @@ export async function sarvamInterpretExtraction(
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
-  const content = data.choices?.[0]?.message?.content?.trim();
+  const content = stripMarkdownForSpeech(data.choices?.[0]?.message?.content ?? '');
   if (!content) {
     throw new Error('Sarvam 105B returned an empty interpretation.');
   }

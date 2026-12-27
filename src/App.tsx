@@ -23,10 +23,13 @@ import {
   LayoutDashboard,
   Menu,
   Mic,
+  Pause,
+  Play,
   Settings,
   Upload,
   X,
 } from 'lucide-react';
+import { TransitBackdrop } from './components/TransitBackdrop';
 import { AboutView } from './components/AboutView';
 import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -119,6 +122,13 @@ export function App() {
   const [activeSection, setActiveSection] = useState<AppSection>('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [announcerText, setAnnouncerText] = useState('');
+  const [animationsPaused, setAnimationsPaused] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('movesight_animations_paused_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const [capabilities, setCapabilities] = useState<BackendCapabilities | null>(null);
   const [preferences, setPreferences] = useState<UserPreferences>(loadGuestPreferences);
@@ -130,6 +140,13 @@ export function App() {
   const [scanResult, setScanResult] = useState<ScanAnalysisResponse | null>(null);
   const [scanPreviewUrl, setScanPreviewUrl] = useState<string | null>(null);
   const [scanSourceType, setScanSourceType] = useState<ScanSourceType>('camera');
+  const [lastScanPayload, setLastScanPayload] = useState<{
+    imageBase64: string;
+    mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+    previewUrl: string;
+    sourceType: ScanSourceType;
+    preprocessingNote?: string;
+  } | null>(null);
   const [isAnalyzingScan, setIsAnalyzingScan] = useState(false);
   const [busySampleId, setBusySampleId] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -161,7 +178,7 @@ export function App() {
     setTimeout(() => setAnnouncerText(message), 40);
   }, []);
 
-  // Apply high-contrast dark theme and large text scale cleanly to <html>
+  // Apply high-contrast boost, large text scale, and global animation pause to <html>
   useEffect(() => {
     document.documentElement.classList.toggle('dark', preferences.highContrast);
     document.documentElement.classList.toggle('ms-large-text', preferences.largeText);
@@ -171,6 +188,15 @@ export function App() {
       // Ignore storage quota failures
     }
   }, [preferences]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('ms-paused', animationsPaused);
+    try {
+      localStorage.setItem('movesight_animations_paused_v1', animationsPaused ? '1' : '0');
+    } catch {
+      // Ignore storage quota failures
+    }
+  }, [animationsPaused]);
 
   // Listen to speech playback state (idle / synthesizing / speaking + live preview)
   useEffect(() => {
@@ -389,6 +415,9 @@ export function App() {
     setActiveSection(section);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
+    requestAnimationFrame(() => {
+      document.getElementById('main-content')?.focus({ preventScroll: true });
+    });
   };
 
   const persistPreferencesToCloud = async (uid: string, next: UserPreferences, displayNameFallback: string) => {
@@ -478,10 +507,13 @@ export function App() {
     mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
     previewUrl: string;
     sourceType: ScanSourceType;
+    preprocessingNote?: string;
   }) => {
     setScanError(null);
+    setLastScanPayload(payload);
     setIsAnalyzingScan(true);
     setSavedScanToHistory(false);
+    announce('Analyzing station sign image. Please wait.');
     try {
       const res = await fetch('/api/scan/analyze', {
         method: 'POST',
@@ -495,10 +527,13 @@ export function App() {
       const data = (await res.json()) as ScanAnalysisResponse & { error?: string };
       if (!res.ok) {
         setScanError(data.error || 'Could not analyze this image right now. Please retry.');
-        announce('Image analysis failed.');
+        announce('Image analysis failed. Select Retry to try again.');
         return;
       }
-      setScanResult(data);
+      setScanResult({
+        ...data,
+        ...(payload.preprocessingNote ? { preprocessingNote: payload.preprocessingNote } : {}),
+      });
       setScanPreviewUrl(payload.previewUrl);
       setScanSourceType(payload.sourceType);
       navigate('results');
@@ -531,10 +566,16 @@ export function App() {
       }
     } catch {
       setScanError('Network error while analyzing the image. Please check your connection and retry.');
+      announce('Network error while analyzing the image.');
     } finally {
       setIsAnalyzingScan(false);
       setBusySampleId(null);
     }
+  };
+
+  const handleRetryLastScan = async () => {
+    if (!lastScanPayload || isAnalyzingScan) return;
+    await handleAnalyzeImage(lastScanPayload);
   };
 
   const handleRunSampleSign = async (sample: SampleTransitAsset) => {
@@ -875,7 +916,8 @@ export function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-[var(--ms-canvas)] text-[var(--ms-ink)]">
+      <div className="relative min-h-screen bg-[var(--ms-canvas)] text-[var(--ms-ink)]">
+        <TransitBackdrop />
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
@@ -886,29 +928,29 @@ export function App() {
         </div>
 
         {/* Strict 3-zone Desktop Top Bar / Compact Mobile Top Bar */}
-        <header className="sticky top-0 z-30 border-b border-[var(--ms-border)] bg-[var(--ms-surface)]/95 backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-[#8A6420]/25 bg-[#FBF7F0]/94 backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:h-16 sm:px-6">
-            {/* Zone 1: Single-line Wordmark */}
+            {/* Zone 1: Single-line Wordmark in Marcellus */}
             <button
               type="button"
               onClick={() => navigate('home')}
-              className="font-[var(--font-display)] text-xl font-bold tracking-tight text-[var(--ms-ink)] whitespace-nowrap shrink-0"
+              className="ms-brand-wordmark min-h-[48px] px-1 text-[1.375rem] text-[var(--ms-ink)] whitespace-nowrap shrink-0"
             >
               MoveSight
             </button>
 
             {/* Zone 2: 5 concise single-line text nav links */}
-            <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
+            <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
               {navLinks.map((link) => (
                 <button
                   key={link.id}
                   type="button"
                   onClick={() => navigate(link.id)}
                   aria-current={activeSection === link.id ? 'page' : undefined}
-                  className={`min-h-[40px] border-b-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[48px] border-b-2 text-[1rem] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     activeSection === link.id
-                      ? 'border-[var(--ms-accent)] text-[var(--ms-accent)]'
-                      : 'border-transparent text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
+                      ? 'border-[#8A6420] text-[var(--ms-accent)]'
+                      : 'border-transparent text-[var(--ms-ink-muted)] hover:border-[#8A6420]/40 hover:text-[var(--ms-ink)]'
                   }`}
                 >
                   {link.label}
@@ -921,7 +963,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => navigate('upload')}
-                className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-sm font-semibold text-[var(--ms-accent-ink)] transition-colors hover:bg-[var(--ms-accent-hover)] whitespace-nowrap shrink-0"
+                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[var(--ms-accent)] px-5 py-2 text-[1rem] font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] whitespace-nowrap shrink-0"
               >
                 Upload
               </button>
@@ -933,8 +975,38 @@ export function App() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-6xl px-4 pt-6 pb-32 sm:px-6 sm:pt-10 md:pb-16 focus:outline-none"
+          className="relative z-10 mx-auto max-w-6xl px-4 pt-3 pb-32 sm:px-6 sm:pt-5 md:pb-24 focus:outline-none"
         >
+          {/* Global Accessibility Bar (visible on every screen, non-sticky) */}
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[#8A6420]/25 bg-[var(--ms-surface)] px-4 py-1.5 text-[1rem] text-[var(--ms-ink-muted)] shadow-[var(--ms-shadow-card)] sm:mb-5 sm:px-5 sm:py-2">
+            <span className="font-normal">
+              <span className="hidden sm:inline">Turning signs into sound · </span>
+              <span className="font-semibold text-[var(--ms-accent)]">
+                <span className="sm:hidden">8 languages</span>
+                <span className="hidden sm:inline">8 Indian languages</span>
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setAnimationsPaused((prev) => {
+                  const next = !prev;
+                  announce(next ? 'Animations paused.' : 'Animations resumed.');
+                  return next;
+                });
+              }}
+              aria-pressed={animationsPaused}
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[var(--ms-canvas)] px-3.5 py-2 text-[1rem] font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] whitespace-nowrap shrink-0"
+            >
+              {animationsPaused ? (
+                <Play className="h-4 w-4 fill-current text-[var(--ms-accent)]" aria-hidden="true" />
+              ) : (
+                <Pause className="h-4 w-4 fill-current text-[#8A6420]" aria-hidden="true" />
+              )}
+              {animationsPaused ? 'Resume animations' : 'Pause animations'}
+            </button>
+          </div>
+
           <div key={activeSection} className="ms-enter">
           {activeSection === 'home' && (
             <HomeView
@@ -1021,6 +1093,7 @@ export function App() {
               onAnalyzeImage={handleAnalyzeImage}
               onRunSampleSign={handleRunSampleSign}
               onSwitchToUpload={() => navigate('upload')}
+              onRetry={lastScanPayload ? handleRetryLastScan : undefined}
               isAnalyzing={isAnalyzingScan}
               errorMessage={scanError}
             />
@@ -1031,6 +1104,7 @@ export function App() {
               language={preferences.language}
               onLanguageChange={(lang) => updatePreferences({ language: lang })}
               onAnalyzeImage={handleAnalyzeImage}
+              onRetry={lastScanPayload ? handleRetryLastScan : undefined}
               isAnalyzing={isAnalyzingScan}
               errorMessage={scanError}
             />
@@ -1055,6 +1129,7 @@ export function App() {
               onExplainAgain={handleExplainAgain}
               onSaveToHistory={handleSaveCurrentScan}
               onScanAgain={() => navigate('scan')}
+              onUploadAnother={() => navigate('upload')}
               onAskByVoice={() => navigate('voice')}
               onSignInPrompt={() => navigate('history')}
               onQuickFeedback={handleSubmitFeedback}
@@ -1145,29 +1220,33 @@ export function App() {
         </main>
 
         {/* Quiet Desktop Footer */}
-        <footer className="hidden border-t border-[var(--ms-border)] bg-[var(--ms-surface)] py-6 md:block">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 text-sm text-[var(--ms-ink-muted)]">
-            <p>MoveSight · Assistive transit information tool. Not a replacement for a cane, guide dog, or station staff.</p>
-            <div className="flex items-center gap-5 shrink-0">
-              <button type="button" onClick={() => navigate('history')} className="hover:text-[var(--ms-ink)] whitespace-nowrap">
+        <footer className="relative z-10 hidden border-t border-[#8A6420]/25 bg-[#F1E4C9]/55 py-7 md:block">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 text-[1rem] text-[var(--ms-ink-muted)]">
+            <p>
+              <span className="ms-brand-wordmark text-[var(--ms-ink)]">MoveSight</span>
+              <span aria-hidden="true"> · </span>
+              Assistive transit information tool. Not a replacement for a cane, guide dog, or station staff.
+            </p>
+            <div className="flex items-center gap-6 shrink-0">
+              <button type="button" onClick={() => navigate('history')} className="min-h-[48px] px-1 font-semibold hover:text-[var(--ms-accent)] whitespace-nowrap">
                 History
               </button>
-              <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--ms-ink)] whitespace-nowrap">
+              <button type="button" onClick={() => navigate('about')} className="min-h-[48px] px-1 font-semibold hover:text-[var(--ms-accent)] whitespace-nowrap">
                 About
               </button>
-              <button type="button" onClick={() => navigate('settings')} className="hover:text-[var(--ms-ink)] whitespace-nowrap">
+              <button type="button" onClick={() => navigate('settings')} className="min-h-[48px] px-1 font-semibold hover:text-[var(--ms-accent)] whitespace-nowrap">
                 Settings &amp; Feedback
               </button>
             </div>
           </div>
         </footer>
 
-        {/* Mobile Bottom Tab Bar (56-64px height, <=15% total sticky height with 56px top bar) */}
+        {/* Mobile Bottom Tab Bar (56px + safe area, <=15% total sticky height with 56px top bar) */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--ms-border)] bg-[var(--ms-surface)]/95 backdrop-blur-md md:hidden pb-safe"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[#8A6420]/25 bg-[#FBF7F0]/96 backdrop-blur-md md:hidden pb-safe"
         >
-          <div className="grid h-16 grid-cols-4 items-center">
+          <div className="grid h-14 grid-cols-4 items-center">
             {[
               { id: 'home' as const, label: 'Home', icon: Home },
               { id: 'scan' as const, label: 'Scan', icon: Camera },
@@ -1181,7 +1260,7 @@ export function App() {
                   type="button"
                   onClick={() => navigate(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+                  className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${
                     active ? 'text-[var(--ms-accent)]' : 'text-[var(--ms-ink-muted)]'
                   }`}
                 >
@@ -1195,7 +1274,7 @@ export function App() {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-expanded={mobileMenuOpen}
-              className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[var(--ms-ink-muted)]"
+              className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold text-[var(--ms-ink-muted)]"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
               <span>More</span>
@@ -1209,25 +1288,25 @@ export function App() {
             role="dialog"
             aria-modal="true"
             aria-label="More MoveSight sections"
-            className="fixed inset-0 z-50 flex items-end bg-slate-950/60 backdrop-blur-xs md:hidden"
+            className="fixed inset-0 z-50 flex items-end bg-[#1F1B16]/45 backdrop-blur-xs md:hidden"
             onClick={() => setMobileMenuOpen(false)}
           >
             <div
-              className="ms-sheet-enter w-full space-y-3 rounded-t-3xl border-t border-[var(--ms-border)] bg-[var(--ms-surface)] p-5 pb-8"
+              className="ms-sheet-enter max-h-[85vh] w-full space-y-4 overflow-y-auto rounded-t-3xl border-t border-[#8A6420]/30 bg-[var(--ms-surface)] p-5 pb-8 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-[var(--ms-ink)]">All sections</h2>
+                <h2 className="text-[1.375rem] font-semibold text-[var(--ms-ink)]">All sections</h2>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close navigation menu"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-[var(--ms-ink-muted)]"
+                  className="inline-flex h-12 w-12 items-center justify-center rounded-xl text-[var(--ms-ink-muted)] hover:bg-[var(--ms-surface-muted)] hover:text-[var(--ms-ink)]"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid grid-cols-1 gap-2.5">
                 {[
                   { id: 'dashboard' as const, label: 'Dashboard', icon: LayoutDashboard },
                   { id: 'languages' as const, label: 'Language Centre', icon: Languages },
@@ -1244,7 +1323,7 @@ export function App() {
                       key={item.id}
                       type="button"
                       onClick={() => navigate(item.id)}
-                      className="ms-card-interactive flex min-h-[52px] items-center gap-3 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 text-left text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)]"
+                      className="ms-card-interactive flex min-h-[52px] items-center gap-3 rounded-xl border border-[#8A6420]/25 bg-[var(--ms-canvas)] px-4 text-left text-[1rem] font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)]"
                     >
                       <Icon className="h-5 w-5 text-[var(--ms-accent)]" aria-hidden="true" />
                       {item.label}

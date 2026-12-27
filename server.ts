@@ -22,12 +22,15 @@ import {
   sarvamTranslateText,
   sarvamVoiceChat,
 } from './server/sarvamClient.ts';
+import { createRateLimiter } from './server/rateLimit.ts';
 import {
   ALL_LANGUAGE_CODES,
   BULBUL_SPEAKERS,
   buildSafetyNote,
   clampSpeechRate,
   shouldRejectAsUnclear,
+  stripMarkdownForSpeech,
+  validateImageBufferSignature,
   validateUploadMetadata,
 } from './src/utils/movesightLogic.ts';
 import { formatKnowledgeContext, retrieveTransitKnowledge } from './src/data/transitKnowledge.ts';
@@ -197,7 +200,7 @@ async function resolveInterpretationAndTranslation(params: {
   }
 
   return {
-    instructionEn,
+    instructionEn: stripMarkdownForSpeech(instructionEn),
     instructionTranslated,
     interpretationProvider,
     translationProvider,
@@ -207,13 +210,26 @@ async function resolveInterpretationAndTranslation(params: {
 
 async function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '14mb' }));
+
+  const scanLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 25, bucketName: 'scan' });
+  const voiceLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 40, bucketName: 'voice' });
+  const diagLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 20, bucketName: 'language test' });
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self)');
     next();
   });
+
+  app.use('/api/scan', (req, res, next) => scanLimiter.middleware(req, res, next));
+  app.use('/api/notice', (req, res, next) => scanLimiter.middleware(req, res, next));
+  app.use('/api/tts', (req, res, next) => voiceLimiter.middleware(req, res, next));
+  app.use('/api/translate', (req, res, next) => voiceLimiter.middleware(req, res, next));
+  app.use('/api/voice', (req, res, next) => voiceLimiter.middleware(req, res, next));
+  app.use('/api/language/test', (req, res, next) => diagLimiter.middleware(req, res, next));
 
   app.get('/api/capabilities', (_req, res) => {
     const sarvamReady = isSarvamConfigured();
@@ -249,15 +265,20 @@ async function createApp() {
 
     try {
       const cleanBase64 = sanitizeBase64(parsed.data.imageBase64);
-      const estimatedBytes = Math.floor((cleanBase64.length * 3) / 4);
+      const decodedBuffer = Buffer.from(cleanBase64, 'base64');
       const metaCheck = validateUploadMetadata({
         mimeType: parsed.data.mimeType,
-        sizeBytes: estimatedBytes,
+        sizeBytes: decodedBuffer.length,
         maxBytes: MAX_IMAGE_BYTES,
         allowedTypes: ALLOWED_IMAGE_TYPES,
       });
       if (!metaCheck.valid) {
         res.status(400).json({ error: metaCheck.error });
+        return;
+      }
+      const sigCheck = validateImageBufferSignature(decodedBuffer, parsed.data.mimeType);
+      if (!sigCheck.valid) {
+        res.status(400).json({ error: sigCheck.error || 'Corrupted or invalid image file.' });
         return;
       }
 

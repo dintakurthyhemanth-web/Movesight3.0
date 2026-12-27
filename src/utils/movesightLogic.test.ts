@@ -13,7 +13,9 @@ import {
   parseVoiceCommand,
   sanitizeStringList,
   shouldRejectAsUnclear,
+  stripMarkdownForSpeech,
   truncateForFirestore,
+  validateImageBufferSignature,
   validateUploadMetadata,
 } from './movesightLogic';
 import { retrieveTransitKnowledge } from '../data/transitKnowledge';
@@ -106,6 +108,20 @@ test('retrieveTransitKnowledge matches relevant verified railway and metro entri
 
   const liftHits = retrieveTransitKnowledge({ text: 'Accessible Lift Elevator to Platform 2' });
   assert.ok(liftHits.some((h) => h.id === 'lift'));
+
+  const bareArrowHits = retrieveTransitKnowledge({
+    text: 'Arrow pointing left',
+    category: 'direction',
+    symbols: ['left arrow'],
+  });
+  assert.deepEqual(bareArrowHits, []);
+
+  const stairsArrowHits = retrieveTransitKnowledge({
+    text: 'Stairs to Platform 2',
+    category: 'direction',
+    symbols: ['right arrow'],
+  });
+  assert.ok(stairsArrowHits.some((h) => h.id === 'stairs'));
 });
 
 test('validateUploadMetadata accepts valid images and rejects bad types or oversized files', () => {
@@ -135,3 +151,15 @@ test('firestore sanitization helpers enforce strict boundaries', () => {
   assert.equal(clampSpeechRate(0.2), 0.7);
   assert.equal(clampSpeechRate(1.14), 1.1);
 });
+
+test('validateImageBufferSignature checks magic bytes and stripMarkdownForSpeech cleans prose', () => {
+  const jpegBuf = new Uint8Array(40);
+  jpegBuf[0] = 0xff;
+  jpegBuf[1] = 0xd8;
+  jpegBuf[2] = 0xff;
+  assert.equal(validateImageBufferSignature(jpegBuf, 'image/jpeg').valid, true);
+  assert.equal(validateImageBufferSignature(jpegBuf, 'image/png').valid, false);
+  assert.equal(validateImageBufferSignature(new Uint8Array(10), 'image/jpeg').valid, false);
+  assert.equal(stripMarkdownForSpeech('**Platform 3** - Go right.'), 'Platform 3 - Go right.');
+});
+

@@ -120,7 +120,7 @@ export const SymbolExplainerPanel: React.FC<SymbolExplainerPanelProps> = ({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--ms-accent)]">
+          <p className="text-xs font-semibold tracking-wider text-[var(--ms-teal)]">
             Verified Transit Knowledge Base
           </p>
           <h2
@@ -145,7 +145,7 @@ export const SymbolExplainerPanel: React.FC<SymbolExplainerPanelProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search exit, lift, tactile..."
-            className="w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] py-2.5 pl-9 pr-3 text-sm text-[var(--ms-ink)] placeholder:text-[var(--ms-ink-muted)]"
+            className="min-h-[48px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] py-2.5 pl-9 pr-3 text-sm text-[var(--ms-ink)] placeholder:text-[var(--ms-ink-muted)]"
           />
         </label>
       </div>
@@ -153,7 +153,7 @@ export const SymbolExplainerPanel: React.FC<SymbolExplainerPanelProps> = ({
       <div
         role="tablist"
         aria-label="Filter transit symbols by category"
-        className="mt-4 flex flex-wrap gap-2"
+        className="mt-4 flex flex-wrap gap-1.5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-1.5"
       >
         {FILTER_OPTIONS.map((opt) => {
           const active = filter === opt.id;
@@ -164,10 +164,10 @@ export const SymbolExplainerPanel: React.FC<SymbolExplainerPanelProps> = ({
               role="tab"
               aria-selected={active}
               onClick={() => setFilter(opt.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                 active
                   ? 'bg-[var(--ms-accent)] text-[var(--ms-accent-ink)]'
-                  : 'border border-[var(--ms-border)] bg-[var(--ms-canvas)] text-[var(--ms-ink)] hover:border-[var(--ms-accent)]'
+                  : 'text-[var(--ms-ink-muted)] hover:bg-[var(--ms-surface)] hover:text-[var(--ms-ink)]'
               }`}
             >
               {opt.label}
@@ -191,10 +191,10 @@ export const SymbolExplainerPanel: React.FC<SymbolExplainerPanelProps> = ({
                   type="button"
                   onClick={() => setSelectedId(entry.id)}
                   aria-pressed={isSelected}
-                  className={`ms-card-interactive flex flex-col items-start gap-2 rounded-2xl border p-3.5 text-left ${
+                  className={`ms-card-interactive flex min-h-[96px] flex-col items-start gap-2 rounded-2xl border p-3.5 text-left ${
                     isSelected
                       ? 'border-[var(--ms-accent)] bg-[var(--ms-surface-muted)] ring-2 ring-[var(--ms-accent)]/25'
-                      : 'border-[var(--ms-border)] bg-[var(--ms-canvas)] hover:border-[var(--ms-accent)]/60'
+                      : 'border-[var(--ms-border)] bg-[var(--ms-canvas)] hover:border-[var(--ms-teal)]'
                   }`}
                 >
                   <span
@@ -225,7 +225,7 @@ export const SymbolExplainerPanel: React.FC<SymbolExplainerPanelProps> = ({
                 </span>
                 <div>
                   <h3 className="text-lg font-bold text-[var(--ms-ink)]">{activeEntry.label}</h3>
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ms-ink-muted)]">
+                  <p className="font-mono text-xs text-[var(--ms-teal)]">
                     {activeEntry.category}
                   </p>
                 </div>
@@ -246,7 +246,7 @@ export const SymbolExplainerPanel: React.FC<SymbolExplainerPanelProps> = ({
                 </dd>
               </div>
               <div className="rounded-xl border border-[var(--ms-warn-border)] bg-[var(--ms-warn-bg)] px-3.5 py-2.5 text-[var(--ms-warn-ink)]">
-                <dt className="text-xs font-bold uppercase tracking-wide">Safety reminder</dt>
+                <dt className="text-xs font-bold">Safety reminder</dt>
                 <dd className="mt-0.5 text-xs leading-relaxed">{activeEntry.safetyReminder}</dd>
               </div>
             </dl>
@@ -256,7 +256,7 @@ export const SymbolExplainerPanel: React.FC<SymbolExplainerPanelProps> = ({
             <button
               type="button"
               onClick={() => handleExplainAloud(activeEntry)}
-              className="ms-btn-press inline-flex items-center gap-2 rounded-xl bg-[var(--ms-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
+              className="ms-btn-press inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[var(--ms-accent)] px-5 py-2.5 text-sm font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
             >
               <Volume2 className="h-4 w-4" aria-hidden="true" />
               Read Meaning Aloud

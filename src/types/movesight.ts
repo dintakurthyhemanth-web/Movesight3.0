@@ -80,6 +80,7 @@ export interface ScanAnalysisResponse {
     translation: string;
   };
   warnings: string[];
+  preprocessingNote?: string;
 }
 
 export interface NoticeAnalysisResponse {

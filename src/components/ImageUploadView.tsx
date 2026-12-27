@@ -1,6 +1,19 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, Image as ImageIcon, Loader2, ScanLine, Trash2, Upload } from 'lucide-react';
-import { SUPPORTED_LANGUAGES, validateUploadMetadata } from '../utils/movesightLogic';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Image as ImageIcon,
+  Loader2,
+  RefreshCw,
+  ScanLine,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { TransitPageHeader } from './TransitPageHeader';
+import { TRANSIT_ARTWORKS } from '../data/sampleAssets';
+import { preprocessSignImageDataUrl } from '../utils/imagePreprocessing';
+import { SUPPORTED_LANGUAGES, getLanguageOption, validateUploadMetadata } from '../utils/movesightLogic';
 import type { LanguageCode } from '../types/movesight';
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -14,7 +27,9 @@ interface ImageUploadViewProps {
     mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
     previewUrl: string;
     sourceType: 'upload';
+    preprocessingNote?: string;
   }) => Promise<void>;
+  onRetry?: () => Promise<void>;
   isAnalyzing: boolean;
   errorMessage: string | null;
 }
@@ -23,6 +38,7 @@ export function ImageUploadView({
   language,
   onLanguageChange,
   onAnalyzeImage,
+  onRetry,
   isAnalyzing,
   errorMessage,
 }: ImageUploadViewProps) {
@@ -31,11 +47,20 @@ export function ImageUploadView({
   const [mimeType, setMimeType] = useState<'image/jpeg' | 'image/png' | 'image/webp'>('image/jpeg');
   const [fileName, setFileName] = useState<string>('');
   const [fileSizeKb, setFileSizeKb] = useState<number>(0);
+  const [preprocessingNote, setPreprocessingNote] = useState<string | undefined>(undefined);
+  const [qualityWarning, setQualityWarning] = useState<string | null>(null);
+  const [isPreprocessing, setIsPreprocessing] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string>(
+    'No image selected yet. Choose a JPG, PNG, or WebP station sign photo.'
+  );
   const [isDragging, setIsDragging] = useState(false);
 
   const readFile = (file: File) => {
     setLocalError(null);
+    setQualityWarning(null);
+    setPreprocessingNote(undefined);
+
     const check = validateUploadMetadata({
       mimeType: file.type,
       sizeBytes: file.size,
@@ -43,24 +68,61 @@ export function ImageUploadView({
       allowedTypes: ALLOWED_TYPES,
     });
     if (!check.valid) {
-      setLocalError(check.error || 'Please choose a JPG, PNG, or WebP image under 8 MB.');
+      const errMsg = check.error || 'Please choose a JPG, PNG, or WebP image under 8 MB.';
+      setLocalError(errMsg);
+      setStatusMessage(errMsg);
       return;
     }
 
+    setIsPreprocessing(true);
+    setStatusMessage(`Loading and preparing ${file.name}...`);
+
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const result = typeof reader.result === 'string' ? reader.result : '';
       if (!result) {
-        setLocalError('Could not read the selected image file.');
+        const msg = 'Could not read the selected image file.';
+        setLocalError(msg);
+        setStatusMessage(msg);
+        setIsPreprocessing(false);
         return;
       }
-      setPreviewUrl(result);
-      setMimeType(file.type as 'image/jpeg' | 'image/png' | 'image/webp');
-      setFileName(file.name);
-      setFileSizeKb(Math.round(file.size / 1024));
+
+      try {
+        const pre = await preprocessSignImageDataUrl(
+          result,
+          file.type as 'image/jpeg' | 'image/png' | 'image/webp'
+        );
+        const note =
+          pre.appliedEnhancements.length > 0 ? pre.appliedEnhancements.join(' · ') : undefined;
+        setPreviewUrl(pre.processedDataUrl);
+        setMimeType(pre.mimeType);
+        setFileName(file.name);
+        setFileSizeKb(Math.max(1, Math.round(file.size / 1024)));
+        setPreprocessingNote(note);
+        setQualityWarning(pre.qualityWarning);
+        setStatusMessage(
+          pre.qualityWarning
+            ? `${file.name} loaded. ${pre.qualityWarning}`
+            : `${file.name} is ready. Select Analyze Image to scan the sign.`
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'This image file appears corrupted or empty. Please select another photo.';
+        setPreviewUrl(null);
+        setLocalError(msg);
+        setStatusMessage(msg);
+      } finally {
+        setIsPreprocessing(false);
+      }
     };
     reader.onerror = () => {
-      setLocalError('Could not load the selected image file.');
+      const msg = 'Could not load the selected image file.';
+      setLocalError(msg);
+      setStatusMessage(msg);
+      setIsPreprocessing(false);
     };
     reader.readAsDataURL(file);
   };
@@ -69,47 +131,73 @@ export function ImageUploadView({
     setPreviewUrl(null);
     setFileName('');
     setFileSizeKb(0);
+    setPreprocessingNote(undefined);
+    setQualityWarning(null);
     setLocalError(null);
+    setStatusMessage('Selection cleared. Choose a JPG, PNG, or WebP station sign photo.');
     if (inputRef.current) {
       inputRef.current.value = '';
     }
+  };
+
+  const handleAnalyzeClick = async () => {
+    if (!previewUrl) {
+      const emptyMsg = 'No image selected yet. Please choose a JPG, PNG, or WebP photo before analyzing.';
+      setLocalError(emptyMsg);
+      setStatusMessage(emptyMsg);
+      return;
+    }
+    setLocalError(null);
+    setStatusMessage('Analyzing uploaded station sign with OCR and Sarvam AI...');
+    await onAnalyzeImage({
+      imageBase64: previewUrl,
+      mimeType,
+      previewUrl,
+      sourceType: 'upload',
+      preprocessingNote,
+    });
   };
 
   const displayError = localError || errorMessage;
 
   return (
     <div className="space-y-8 pb-10">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--ms-ink)]">
-            Image Upload
-          </h1>
-          <p className="mt-1.5 max-w-[60ch] text-base text-[var(--ms-ink-muted)]">
-            Upload a clear photo of any station sign, exit arrow, warning board, or direction display (JPG, PNG, or WebP up to 8 MB).
-          </p>
-        </div>
+      <TransitPageHeader
+        kicker="Photo Sign Reader · JPG, PNG & WebP"
+        title="Image Upload"
+        description="Upload a clear photo of any station sign, exit arrow, warning board, or direction display (JPG, PNG, or WebP up to 8 MB)."
+        artwork={TRANSIT_ARTWORKS.transitTerminalNight}
+        rightSlot={
+          <div className="flex items-center gap-2.5">
+            <label htmlFor="upload-language" className="text-sm font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
+              Spoken language
+            </label>
+            <select
+              id="upload-language"
+              value={language}
+              onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
+              className={`min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2 text-sm font-semibold text-[var(--ms-ink)] ${getLanguageOption(language).fontClass}`}
+            >
+              {SUPPORTED_LANGUAGES.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label} ({opt.nativeLabel})
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="upload-language" className="text-sm font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
-            Spoken language
-          </label>
-          <select
-            id="upload-language"
-            value={language}
-            onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-            className="min-h-[44px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-3 py-2 text-sm font-semibold text-[var(--ms-ink)]"
-          >
-            {SUPPORTED_LANGUAGES.map((opt) => (
-              <option key={opt.code} value={opt.code}>
-                {opt.label} ({opt.nativeLabel})
-              </option>
-            ))}
-          </select>
-        </div>
+      {/* Screen-reader live region */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {isAnalyzing ? 'Analyzing uploaded sign image. Please wait.' : statusMessage}
       </div>
 
       {/* Accessible Dropzone & File Picker */}
-      <section className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
+      <section aria-label="Upload station sign image" className="rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 shadow-sm">
+        <label htmlFor="sign-image-input" className="sr-only">
+          Choose station sign image file (JPG, PNG, or WebP)
+        </label>
         <input
           ref={inputRef}
           id="sign-image-input"
@@ -135,48 +223,81 @@ export function ImageUploadView({
               const file = e.dataTransfer.files?.[0];
               if (file) readFile(file);
             }}
-            className={`flex min-h-[260px] flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-all duration-200 ${
+            className={`flex min-h-[260px] flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all duration-200 ${
               isDragging
-                ? 'scale-[1.01] border-[var(--ms-accent)] bg-[var(--ms-accent)]/8 shadow-inner'
-                : 'border-[var(--ms-border)] bg-[var(--ms-canvas)] hover:border-[var(--ms-accent)]/60'
+                ? 'scale-[1.01] border-[var(--ms-accent)] bg-[var(--ms-accent)]/10 shadow-inner'
+                : 'border-[var(--ms-border)] bg-[var(--ms-canvas)] hover:border-[var(--ms-teal)]/70'
             }`}
           >
-            <ImageIcon
-              className={`mb-4 h-12 w-12 transition-transform duration-200 ${
-                isDragging ? '-translate-y-1 scale-110 text-[var(--ms-accent)]' : 'text-[var(--ms-ink-muted)]'
-              }`}
-              aria-hidden="true"
-            />
-            <h2 className="text-xl font-semibold text-[var(--ms-ink)]">
-              Choose a photo to analyze
+            {isPreprocessing ? (
+              <Loader2 className="mb-4 h-12 w-12 animate-spin text-[var(--ms-accent)]" aria-hidden="true" />
+            ) : (
+              <ImageIcon
+                className={`mb-4 h-12 w-12 transition-transform duration-200 ${
+                  isDragging ? '-translate-y-1 scale-110 text-[var(--ms-accent)]' : 'text-[var(--ms-teal)]'
+                }`}
+                aria-hidden="true"
+              />
+            )}
+            <h2 className="text-xl font-bold text-[var(--ms-ink)]">
+              {isPreprocessing ? 'Preparing image...' : 'Choose a photo to analyze'}
             </h2>
             <p className="mt-2 max-w-md text-sm text-[var(--ms-ink-muted)]">
-              Drag and drop a sign photo here, or tap the button below to browse your device.
+              Drag and drop a sign photo here, or use the button below to browse your device. Large or dim photos are automatically optimized before reading.
             </p>
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              className="ms-btn-press mt-6 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-7 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
-            >
-              <Upload className="h-5 w-5" aria-hidden="true" />
-              Select Image
-            </button>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                disabled={isPreprocessing}
+                onClick={() => inputRef.current?.click()}
+                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-7 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+              >
+                <Upload className="h-5 w-5" aria-hidden="true" />
+                Select Image
+              </button>
+              <button
+                type="button"
+                onClick={handleAnalyzeClick}
+                aria-disabled="true"
+                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-3 text-sm font-semibold text-[var(--ms-ink-muted)] hover:border-[var(--ms-teal)]"
+              >
+                <ScanLine className="h-4 w-4" aria-hidden="true" />
+                Analyze Image (select photo first)
+              </button>
+            </div>
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="relative overflow-hidden rounded-xl border border-[var(--ms-border)] bg-slate-950">
+            <div className="relative overflow-hidden rounded-2xl border border-[var(--ms-border)] bg-[#060919]">
               <img
                 src={previewUrl}
                 alt={`Preview of uploaded file ${fileName}`}
                 className="max-h-[420px] w-full object-contain"
               />
               {isAnalyzing && (
-                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-slate-950/35">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0B1026]/55">
                   <div className="ms-shimmer absolute inset-0" />
-                  <div className="ms-scan-beam absolute inset-x-4 h-[3px] rounded-full bg-sky-300 shadow-[0_0_16px_rgba(125,211,252,0.95)]" />
+                  <div className="ms-scan-beam absolute inset-x-4 h-[3px] rounded-full bg-[var(--ms-accent)] shadow-[0_0_16px_rgba(245,158,11,0.95)]" />
                 </div>
               )}
             </div>
+
+            {(preprocessingNote || qualityWarning) && (
+              <div className="space-y-2 rounded-xl border border-[var(--ms-border)] bg-[#060919]/80 px-4 py-3">
+                {preprocessingNote && (
+                  <p className="flex items-center gap-2 text-xs font-medium text-[var(--ms-teal)]">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Image preprocessed: {preprocessingNote}
+                  </p>
+                )}
+                {qualityWarning && (
+                  <p role="status" className="flex items-start gap-2 text-xs font-medium text-[var(--ms-warn-ink)]">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ms-accent)]" aria-hidden="true" />
+                    <span>{qualityWarning}</span>
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="text-sm text-[var(--ms-ink-muted)]">
@@ -188,29 +309,23 @@ export function ImageUploadView({
               <div className="flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
-                  onClick={() =>
-                    onAnalyzeImage({
-                      imageBase64: previewUrl,
-                      mimeType,
-                      previewUrl,
-                      sourceType: 'upload',
-                    })
-                  }
-                  disabled={isAnalyzing}
-                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-7 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+                  onClick={handleAnalyzeClick}
+                  disabled={isAnalyzing || isPreprocessing}
+                  aria-busy={isAnalyzing}
+                  className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-7 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
                 >
                   {isAnalyzing ? (
                     <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                   ) : (
                     <ScanLine className="h-5 w-5" aria-hidden="true" />
                   )}
-                  {isAnalyzing ? 'Analyzing image...' : 'Analyze Image'}
+                  {isAnalyzing ? 'Analyzing sign...' : 'Analyze Image'}
                 </button>
                 <button
                   type="button"
                   onClick={clearSelection}
                   disabled={isAnalyzing}
-                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] disabled:opacity-60"
+                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)] disabled:opacity-60"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                   Remove
@@ -224,10 +339,23 @@ export function ImageUploadView({
       {displayError && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] p-4 text-[var(--ms-danger-ink)]"
+          className="flex flex-col gap-3 rounded-2xl border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] p-4 text-[var(--ms-danger-ink)] sm:flex-row sm:items-center sm:justify-between"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          <p className="text-sm leading-relaxed">{displayError}</p>
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <p className="text-sm leading-relaxed">{displayError}</p>
+          </div>
+          {(previewUrl || onRetry) && !localError && (
+            <button
+              type="button"
+              disabled={isAnalyzing}
+              onClick={() => (previewUrl ? handleAnalyzeClick() : onRetry?.())}
+              className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-[#0B1026]/80 px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] disabled:opacity-60"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Retry Analysis
+            </button>
+          )}
         </div>
       )}
     </div>

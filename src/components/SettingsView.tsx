@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { CheckCircle2, LogIn, LogOut, MessageSquare, Volume2 } from 'lucide-react';
+import { TransitPageHeader } from './TransitPageHeader';
 import { VoiceWaveform } from './VoiceWaveform';
-import { BULBUL_SPEAKERS, SUPPORTED_LANGUAGES } from '../utils/movesightLogic';
+import { TRANSIT_ARTWORKS } from '../data/sampleAssets';
+import { BULBUL_SPEAKERS, SUPPORTED_LANGUAGES, getLanguageOption } from '../utils/movesightLogic';
 import type {
   BackendCapabilities,
   BulbulSpeaker,
@@ -63,16 +65,16 @@ export function SettingsView({
 
   return (
     <div className="space-y-8 pb-10">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-[var(--ms-ink)]">Settings</h1>
-        <p className="mt-1.5 max-w-[60ch] text-base text-[var(--ms-ink-muted)]">
-          Customize language, speech speed, contrast, and text size to match your comfort and lighting environment.
-        </p>
-      </div>
+      <TransitPageHeader
+        kicker="Audio, Accessibility & Account"
+        title="Settings"
+        description="Customize language, speech speed, contrast, and text size to match your comfort and lighting environment."
+        artwork={TRANSIT_ARTWORKS.transitTerminalNight}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Main Preferences */}
-        <section className="space-y-6 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-7">
+        <section className="space-y-6 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-7">
           <h2 className="text-xl font-bold text-[var(--ms-ink)]">Audio and display</h2>
 
           <div className="space-y-2">
@@ -83,7 +85,7 @@ export function SettingsView({
               id="pref-language"
               value={preferences.language}
               onChange={(e) => onUpdatePreferences({ language: e.target.value as LanguageCode })}
-              className="min-h-[48px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2.5 text-base font-medium text-[var(--ms-ink)]"
+              className={`min-h-[48px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2.5 text-base font-medium text-[var(--ms-ink)] ${getLanguageOption(preferences.language).fontClass}`}
             >
               {SUPPORTED_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -132,13 +134,13 @@ export function SettingsView({
               onChange={(e) => onUpdatePreferences({ speechRate: Number(e.target.value) })}
               className="h-3 w-full cursor-pointer accent-[var(--ms-accent)]"
             />
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={onTestVoice}
-                className="ms-btn-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
+                className="ms-btn-press inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
               >
-                <Volume2 className="h-4 w-4" aria-hidden="true" />
+                <Volume2 className="h-4 w-4 text-[var(--ms-accent)]" aria-hidden="true" />
                 Test Sarvam Voice Speed
               </button>
               <VoiceWaveform active={speechPhase === 'speaking'} bars={10} size="sm" />
@@ -146,7 +148,7 @@ export function SettingsView({
           </div>
 
           <div className="space-y-3 border-t border-[var(--ms-border)] pt-4">
-            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+            <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4">
               <div>
                 <span className="block text-base font-semibold text-[var(--ms-ink)]">
                   Auto-speak results
@@ -163,13 +165,13 @@ export function SettingsView({
               />
             </label>
 
-            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+            <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4">
               <div>
                 <span className="block text-base font-semibold text-[var(--ms-ink)]">
-                  Dark high-contrast theme
+                  High-contrast boost
                 </span>
                 <span className="block text-sm text-[var(--ms-ink-muted)]">
-                  Switch between daylight crisp white and deep dark high-contrast surfaces.
+                  Deepens the navy backdrop and sharpens text borders for maximum contrast.
                 </span>
               </div>
               <input
@@ -180,7 +182,7 @@ export function SettingsView({
               />
             </label>
 
-            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+            <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4">
               <div>
                 <span className="block text-base font-semibold text-[var(--ms-ink)]">
                   Larger readable text
@@ -197,7 +199,7 @@ export function SettingsView({
               />
             </label>
 
-            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+            <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4">
               <div>
                 <span className="block text-base font-semibold text-[var(--ms-ink)]">
                   Consent to save scan text
@@ -218,7 +220,7 @@ export function SettingsView({
 
         {/* Account + Service Connections + Privacy */}
         <aside className="space-y-6 lg:col-span-5">
-          <section className="space-y-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
+          <section className="space-y-3 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
             <h2 className="text-lg font-bold text-[var(--ms-ink)]">Account</h2>
             {userEmail ? (
               <div className="space-y-3">
@@ -228,9 +230,9 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--ms-border)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)]"
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)]"
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <LogOut className="h-4 w-4 text-[var(--ms-accent)]" aria-hidden="true" />
                   Sign out
                 </button>
               </div>
@@ -242,7 +244,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onSignIn}
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[var(--ms-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)]"
+                  className="ms-btn-press inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[var(--ms-accent)] px-5 py-2.5 text-sm font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
                   Sign in with Google
@@ -251,42 +253,42 @@ export function SettingsView({
             )}
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
+          <section className="space-y-3 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
             <h2 className="text-lg font-bold text-[var(--ms-ink)]">Connected AI services</h2>
             <ul className="space-y-2 text-sm text-[var(--ms-ink-muted)]">
               <li className="flex items-center justify-between gap-2">
                 <span>Vision OCR extraction</span>
-                <span className="font-semibold text-[var(--ms-ink)]">
+                <span className="font-semibold text-[var(--ms-teal)]">
                   {capabilities?.geminiVisionConfigured ? 'Ready' : 'Not configured'}
                 </span>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span>Sarvam 105B interpretation</span>
-                <span className="font-semibold text-[var(--ms-ink)]">
+                <span className="font-semibold text-[var(--ms-teal)]">
                   {capabilities?.sarvamServices.interpretation105b ? 'Connected' : 'Fallback active'}
                 </span>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span>Sarvam Bulbul v3 speech</span>
-                <span className="font-semibold text-[var(--ms-ink)]">
+                <span className="font-semibold text-[var(--ms-teal)]">
                   {capabilities?.sarvamServices.ttsBulbul ? 'Connected' : 'Browser fallback'}
                 </span>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span>Sarvam Mayura v1 translation</span>
-                <span className="font-semibold text-[var(--ms-ink)]">
+                <span className="font-semibold text-[var(--ms-teal)]">
                   {capabilities?.sarvamServices.translateMayura ? 'Connected' : 'Fallback active'}
                 </span>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span>Sarvam Saaras v4 voice input</span>
-                <span className="font-semibold text-[var(--ms-ink)]">
+                <span className="font-semibold text-[var(--ms-teal)]">
                   {capabilities?.sarvamServices.sttSaaras ? 'Connected' : 'Browser fallback'}
                 </span>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span>Sarvam Document AI</span>
-                <span className="font-semibold text-[var(--ms-ink)]">
+                <span className="font-semibold text-[var(--ms-teal)]">
                   {capabilities?.sarvamServices.documentAi ? 'Connected' : 'Gemini reader'}
                 </span>
               </li>
@@ -299,9 +301,9 @@ export function SettingsView({
       </div>
 
       {/* Feedback Form */}
-      <section className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
+      <section className="rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6">
         <div className="mb-4 flex items-center gap-2">
-          <MessageSquare className="h-5 w-5 text-[var(--ms-accent)]" aria-hidden="true" />
+          <MessageSquare className="h-5 w-5 text-[var(--ms-teal)]" aria-hidden="true" />
           <h2 className="text-xl font-bold text-[var(--ms-ink)]">Send accessibility feedback</h2>
         </div>
 
@@ -314,7 +316,7 @@ export function SettingsView({
               id="feedback-category"
               value={feedbackCategory}
               onChange={(e) => setFeedbackCategory(e.target.value as FeedbackCategory)}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-2 text-sm font-medium text-[var(--ms-ink)]"
+              className="min-h-[48px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-2 text-sm font-medium text-[var(--ms-ink)]"
             >
               <option value="accessibility">Accessibility &amp; screen reader</option>
               <option value="recognition">Wrong recognition / OCR accuracy</option>
@@ -336,7 +338,7 @@ export function SettingsView({
               value={feedbackMessage}
               onChange={(e) => setFeedbackMessage(e.target.value)}
               placeholder="Tell us what worked well or what should be clearer..."
-              className="w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-3 text-base text-[var(--ms-ink)]"
+              className="w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-3 text-base text-[var(--ms-ink)] placeholder:text-[var(--ms-ink-muted)]"
             />
           </div>
 
@@ -353,7 +355,7 @@ export function SettingsView({
           )}
 
           {feedbackSent && (
-            <p className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ms-ok-ink)]">
+            <p className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ms-teal)]">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Thank you — your feedback was saved.
             </p>
@@ -362,7 +364,7 @@ export function SettingsView({
           <button
             type="submit"
             disabled={isSubmitting || !userEmail}
-            className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)] disabled:opacity-50"
+            className="ms-btn-press inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-50"
           >
             {isSubmitting ? 'Sending...' : 'Submit Feedback'}
           </button>

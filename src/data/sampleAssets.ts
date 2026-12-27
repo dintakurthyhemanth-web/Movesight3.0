@@ -7,10 +7,22 @@ export interface SampleTransitAsset {
   alt: string;
 }
 
-export const HERO_STATION_IMAGE = {
-  path: '/src/assets/images/hero_station_concourse_1798303411200.jpg',
-  alt: 'Bright modern metro and railway station concourse with overhead platform and exit signs and yellow tactile paving guiding a commuter using a white cane.',
-};
+export const TRANSIT_ARTWORKS = {
+  commuterPlatform: {
+    path: '/src/assets/images/commuter_platform_cane_1798365966588.jpg',
+    alt: 'Anime art style illustration of a confident commuter with a white cane and headphones on an Indian railway station platform at golden hour with glowing sound waves around a signboard.',
+  },
+  stationGoldenHour: {
+    path: '/src/assets/images/station_golden_hour_1798365965187.jpg',
+    alt: 'Anime art style illustration of an Indian railway station at golden hour with an arriving train and glowing amber overhead signboards.',
+  },
+  transitTerminalNight: {
+    path: '/src/assets/images/transit_terminal_night_1798365966415.jpg',
+    alt: 'Anime art style illustration of an Indian city transit terminal at night with warm amber and teal lights reflecting on wet pavement.',
+  },
+} as const;
+
+export const HERO_STATION_IMAGE = TRANSIT_ARTWORKS.commuterPlatform;
 
 export const SAMPLE_SIGN_ASSETS: readonly SampleTransitAsset[] = [
   {

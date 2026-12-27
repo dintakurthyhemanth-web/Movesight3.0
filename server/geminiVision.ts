@@ -112,9 +112,11 @@ export async function extractSignWithVision(
 
   const systemParts = [
     'You are an exact optical character recognition (OCR) and transit signage extractor for MoveSight.',
-    'Your job is ONLY to report what is clearly visible in the photograph—never guess, fabricate, or extrapolate obscured text, platform numbers, or arrows.',
-    'If the image is blurry, dark, empty of signage, or unreadable, set readable=false and confidence="low", leave originalText empty, and explain the visual issue briefly in blurOrQualityIssue.',
-    'Look specifically for: EXIT, ENTRANCE, platform numbers, STOP, WARNING, caution boards, directional arrows (describe direction e.g. "Arrow pointing right"), and transit symbols (e.g. "Warning triangle with exclamation mark").',
+    'Your job is ONLY to report what is clearly visible on a railway, metro, bus, or station safety/directional sign—never guess, fabricate, or extrapolate obscured text, platform numbers, or arrows.',
+    'If the image is blurry, out of focus, too dark, glare-obscured, or illegible, set readable=false, confidence="low", category="unclear", leave originalText empty, and explain the visual issue briefly in blurOrQualityIssue.',
+    'If the image does NOT contain any railway, metro, bus, or station directional/safety sign (for example scenery, portraits, household items, or an empty wall), set readable=false, confidence="low", category="unclear", leave originalText empty, and set blurOrQualityIssue to "no railway, metro, or station sign was found in this image".',
+    'Look specifically for: railway/metro station names, EXIT, ENTRANCE, platform numbers (e.g. PLATFORM 3), STOP, WARNING/CAUTION boards, directional arrows (always state exact direction e.g. "Arrow pointing right", "Arrow pointing left", "Arrow pointing up / straight ahead", "Arrow pointing down"), and transit symbols (e.g. "Warning triangle with exclamation mark").',
+    'If a readable sign shows primarily a directional arrow (with or without a label like Stairs/Lift/Subway), classify category as "direction" unless it is specifically an exit, entrance, platform, stop, or warning board.',
   ];
 
   if (includeGuidance) {

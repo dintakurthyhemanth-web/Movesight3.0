@@ -8,6 +8,8 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { TransitPageHeader } from './TransitPageHeader';
+import { TRANSIT_ARTWORKS } from '../data/sampleAssets';
 import { getCategoryLabel, getConfidenceLabel, getLanguageOption } from '../utils/movesightLogic';
 import type { LanguageCode, SavedScanRecord } from '../types/movesight';
 
@@ -53,16 +55,16 @@ export function HistoryView({
   if (!userEmail) {
     return (
       <div className="space-y-6 pb-10">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--ms-ink)]">Scan History</h1>
-          <p className="mt-1.5 max-w-[60ch] text-base text-[var(--ms-ink-muted)]">
-            Sign in with Google to save and revisit your text-only sign summaries and station notices securely across sessions.
-          </p>
-        </div>
+        <TransitPageHeader
+          kicker="Privacy-First Storage · Text Summaries Only"
+          title="Scan History"
+          description="Sign in with Google to save and revisit your text-only sign summaries and station notices securely across sessions."
+          artwork={TRANSIT_ARTWORKS.stationGoldenHour}
+        />
 
-        <section className="max-w-xl space-y-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 sm:p-8">
+        <section className="max-w-xl space-y-5 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 sm:p-8">
           <div className="flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-[var(--ms-accent)]" aria-hidden="true" />
+            <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-[var(--ms-teal)]" aria-hidden="true" />
             <div className="space-y-1">
               <h2 className="text-lg font-bold text-[var(--ms-ink)]">Privacy-first storage</h2>
               <p className="text-sm leading-relaxed text-[var(--ms-ink-muted)]">
@@ -76,7 +78,7 @@ export function HistoryView({
           <button
             type="button"
             onClick={onSignIn}
-            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] sm:w-auto"
+            className="ms-btn-press inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] sm:w-auto"
           >
             <LogIn className="h-5 w-5" aria-hidden="true" />
             Sign in with Google
@@ -98,26 +100,25 @@ export function HistoryView({
 
   return (
     <div className="space-y-6 pb-10">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--ms-ink)]">Scan History</h1>
-          <p className="mt-1 text-sm text-[var(--ms-ink-muted)]">
-            Signed in as <span className="font-semibold text-[var(--ms-ink)]">{userDisplayName || userEmail}</span>
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] self-start sm:self-auto"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          Sign out
-        </button>
-      </div>
+      <TransitPageHeader
+        kicker={`Signed in · ${userDisplayName || userEmail}`}
+        title="Scan History"
+        description="Replay your saved station sign summaries or manage automatic text-only saving."
+        artwork={TRANSIT_ARTWORKS.stationGoldenHour}
+        rightSlot={
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)]"
+          >
+            <LogOut className="h-4 w-4 text-[var(--ms-accent)]" aria-hidden="true" />
+            Sign out
+          </button>
+        }
+      />
 
       {/* Consent Toggle */}
-      <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5">
+      <label className="flex min-h-[64px] cursor-pointer items-start justify-between gap-4 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5">
         <div className="space-y-1">
           <span className="block text-base font-semibold text-[var(--ms-ink)]">
             Automatically save text-only scan results
@@ -150,8 +151,8 @@ export function HistoryView({
           Loading your saved scans...
         </div>
       ) : scans.length === 0 ? (
-        <section className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-8 text-center">
-          <Camera className="mx-auto mb-3 h-10 w-10 text-[var(--ms-ink-muted)]" aria-hidden="true" />
+        <section className="rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-8 text-center">
+          <Camera className="mx-auto mb-3 h-10 w-10 text-[var(--ms-teal)]" aria-hidden="true" />
           <h2 className="text-xl font-bold text-[var(--ms-ink)]">No saved scans yet</h2>
           <p className="mt-1.5 text-sm text-[var(--ms-ink-muted)]">
             Scan a station sign or notice and save the text summary to review it anytime.
@@ -159,7 +160,7 @@ export function HistoryView({
           <button
             type="button"
             onClick={onGoToScan}
-            className="mt-5 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)]"
+            className="ms-btn-press mt-5 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-bold text-[var(--ms-accent-ink)]"
           >
             Scan a Sign
           </button>
@@ -169,6 +170,7 @@ export function HistoryView({
           {scans.map((scan) => {
             const spoken =
               scan.targetLanguage === 'en-IN' ? scan.instructionEn : scan.instructionTranslated;
+            const langOpt = getLanguageOption(scan.targetLanguage);
             const dateLabel = new Date(scan.createdAtMs).toLocaleString(undefined, {
               dateStyle: 'medium',
               timeStyle: 'short',
@@ -176,17 +178,17 @@ export function HistoryView({
             return (
               <li
                 key={scan.id}
-                className="ms-card-interactive space-y-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5 hover:border-[var(--ms-accent)]/60"
+                className="ms-card-interactive space-y-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5 hover:border-[var(--ms-teal)]"
               >
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <p className="text-sm text-[var(--ms-ink-muted)]">
-                    <span className="font-semibold text-[var(--ms-ink)]">
+                    <span className="font-semibold text-[var(--ms-teal)]">
                       {getCategoryLabel(scan.category)}
                     </span>
                     <span aria-hidden="true"> · </span>
                     {getConfidenceLabel(scan.confidence)}
                     <span aria-hidden="true"> · </span>
-                    {getLanguageOption(scan.targetLanguage).label}
+                    {langOpt.label}
                     <span aria-hidden="true"> · </span>
                     <span className="tabular-nums">{dateLabel}</span>
                   </p>
@@ -194,14 +196,14 @@ export function HistoryView({
                     type="button"
                     onClick={() => onDeleteScan(scan.id)}
                     aria-label={`Delete saved scan ${scan.originalText || getCategoryLabel(scan.category)}`}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 self-start rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--ms-danger-ink)] hover:bg-[var(--ms-danger-bg)] sm:self-auto"
+                    className="inline-flex min-h-[48px] items-center gap-1.5 self-start rounded-xl px-3 py-2 text-xs font-semibold text-[var(--ms-danger-ink)] hover:bg-[var(--ms-danger-bg)] sm:self-auto"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                     Delete
                   </button>
                 </div>
 
-                <p className="text-base leading-relaxed text-[var(--ms-ink)]">{spoken}</p>
+                <p className={`text-base leading-relaxed text-[var(--ms-ink)] ${langOpt.fontClass}`}>{spoken}</p>
 
                 <div className="flex flex-col justify-between gap-3 border-t border-[var(--ms-border)] pt-3 sm:flex-row sm:items-center">
                   <p className="truncate font-mono text-xs text-[var(--ms-ink-muted)]">
@@ -210,7 +212,7 @@ export function HistoryView({
                   <button
                     type="button"
                     onClick={() => onReadScan(spoken, scan.targetLanguage)}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap shrink-0"
+                    className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-sm font-bold text-[var(--ms-accent-ink)] whitespace-nowrap shrink-0"
                   >
                     <Play className="h-4 w-4" aria-hidden="true" />
                     Read Aloud

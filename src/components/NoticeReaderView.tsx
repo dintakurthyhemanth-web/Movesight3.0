@@ -9,11 +9,13 @@ import {
   Square,
   Upload,
 } from 'lucide-react';
+import { TransitPageHeader } from './TransitPageHeader';
 import { VoiceWaveform } from './VoiceWaveform';
-import { SAMPLE_NOTICE_ASSET } from '../data/sampleAssets';
+import { SAMPLE_NOTICE_ASSET, TRANSIT_ARTWORKS } from '../data/sampleAssets';
 import {
   SUPPORTED_LANGUAGES,
   formatProviderSummary,
+  getLanguageOption,
   validateUploadMetadata,
 } from '../utils/movesightLogic';
 import type { LanguageCode, NoticeAnalysisResponse, SpeechPhase } from '../types/movesight';
@@ -81,41 +83,39 @@ export function NoticeReaderView({
   const displayError = localError || errorMessage;
   const activeSummary =
     result && result.targetLanguage !== 'en-IN' ? result.summaryTranslated : result?.summaryEn ?? '';
+  const summaryLangOpt = getLanguageOption(result?.targetLanguage ?? language);
 
   return (
     <div className="space-y-8 pb-10">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--ms-ink)]">
-            Station Notice Reader
-          </h1>
-          <p className="mt-1.5 max-w-[62ch] text-base text-[var(--ms-ink-muted)]">
-            Dedicated reader for printed railway notices, metro service boards, and PDF advisories. Keep short directional sign scanning in Scan Environment.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label htmlFor="notice-language" className="text-sm font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
-            Summary language
-          </label>
-          <select
-            id="notice-language"
-            value={language}
-            onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-            className="min-h-[44px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-3 py-2 text-sm font-semibold text-[var(--ms-ink)]"
-          >
-            {SUPPORTED_LANGUAGES.map((opt) => (
-              <option key={opt.code} value={opt.code}>
-                {opt.label} ({opt.nativeLabel})
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <TransitPageHeader
+        kicker="Document & Circular Reader · Sarvam Document AI"
+        title="Station Notice Reader"
+        description="Dedicated reader for printed railway notices, metro service boards, and PDF advisories. Keep short directional sign scanning in Scan Environment."
+        artwork={TRANSIT_ARTWORKS.transitTerminalNight}
+        rightSlot={
+          <div className="flex items-center gap-2.5">
+            <label htmlFor="notice-language" className="text-sm font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
+              Summary language
+            </label>
+            <select
+              id="notice-language"
+              value={language}
+              onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
+              className={`min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2 text-sm font-semibold text-[var(--ms-ink)] ${getLanguageOption(language).fontClass}`}
+            >
+              {SUPPORTED_LANGUAGES.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label} ({opt.nativeLabel})
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
       {/* Upload + Sample Notice */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="space-y-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-7">
+        <section className="space-y-5 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-7">
           <input
             ref={inputRef}
             type="file"
@@ -124,9 +124,9 @@ export function NoticeReaderView({
             onChange={(e) => handleFileChange(e.target.files?.[0])}
           />
 
-          <div className="flex min-h-[190px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--ms-border)] bg-[var(--ms-canvas)] p-6 text-center">
-            <FileText className="mb-3 h-10 w-10 text-[var(--ms-ink-muted)]" aria-hidden="true" />
-            <p className="text-base font-semibold text-[var(--ms-ink)]">
+          <div className="flex min-h-[200px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--ms-border)] bg-[var(--ms-canvas)] p-6 text-center">
+            <FileText className="mb-3 h-10 w-10 text-[var(--ms-teal)]" aria-hidden="true" />
+            <p className="text-base font-bold text-[var(--ms-ink)]">
               {selectedFile ? selectedFile.name : 'Upload a station notice (PDF or image)'}
             </p>
             <p className="mt-1 text-sm text-[var(--ms-ink-muted)]">
@@ -139,9 +139,9 @@ export function NoticeReaderView({
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-ink)]"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)]"
               >
-                <Upload className="h-4 w-4" aria-hidden="true" />
+                <Upload className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
                 {selectedFile ? 'Change File' : 'Choose File'}
               </button>
 
@@ -149,7 +149,7 @@ export function NoticeReaderView({
                 type="button"
                 disabled={!selectedFile || isAnalyzing}
                 onClick={() => selectedFile && onAnalyzeNoticeFile(selectedFile)}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)] disabled:opacity-50"
+                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-50"
               >
                 {isAnalyzing ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -173,10 +173,10 @@ export function NoticeReaderView({
         </section>
 
         {/* Built-in real sample notice */}
-        <aside className="flex flex-col gap-4 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5 lg:col-span-5">
+        <aside className="flex flex-col gap-4 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 lg:col-span-5">
           <h2 className="text-lg font-bold text-[var(--ms-ink)]">Sample railway notice</h2>
           <div className="relative flex gap-4">
-            <div className="relative h-36 w-28 shrink-0 overflow-hidden rounded-xl border border-[var(--ms-border)]">
+            <div className="relative h-36 w-28 shrink-0 overflow-hidden rounded-xl border border-[var(--ms-border)] bg-[#060919]">
               <img
                 src={SAMPLE_NOTICE_ASSET.imagePath}
                 alt={SAMPLE_NOTICE_ASSET.alt}
@@ -184,14 +184,14 @@ export function NoticeReaderView({
                 className="h-full w-full object-cover"
               />
               {isAnalyzing && (
-                <div aria-hidden="true" className="absolute inset-0 bg-slate-950/35">
-                  <div className="ms-scan-beam absolute inset-x-1 h-[3px] rounded-full bg-sky-300 shadow-[0_0_12px_rgba(125,211,252,0.95)]" />
+                <div aria-hidden="true" className="absolute inset-0 bg-[#0B1026]/50">
+                  <div className="ms-scan-beam absolute inset-x-1 h-[3px] rounded-full bg-[var(--ms-accent)] shadow-[0_0_12px_rgba(245,158,11,0.95)]" />
                 </div>
               )}
             </div>
             <div className="flex flex-col justify-between gap-3">
               <div>
-                <p className="text-base font-semibold text-[var(--ms-ink)]">{SAMPLE_NOTICE_ASSET.title}</p>
+                <p className="text-base font-bold text-[var(--ms-ink)]">{SAMPLE_NOTICE_ASSET.title}</p>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--ms-ink-muted)]">
                   Test real notice extraction, key bullet summaries, and spoken audio instantly.
                 </p>
@@ -200,7 +200,7 @@ export function NoticeReaderView({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={onRunSampleNotice}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-60"
+                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-60"
               >
                 {isAnalyzing ? 'Reading...' : 'Analyze Sample Notice'}
               </button>
@@ -213,14 +213,14 @@ export function NoticeReaderView({
       {result && (
         <section
           aria-labelledby="notice-result-heading"
-          className="space-y-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6"
+          className="space-y-5 rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6"
         >
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
             <div>
-              <p className="text-sm font-medium text-[var(--ms-ink-muted)]">
+              <p className="text-sm font-medium text-[var(--ms-teal)]">
                 {result.readable ? 'Notice extracted' : 'Unreadable notice'}
                 <span aria-hidden="true"> · </span>
-                {result.confidence} clarity
+                <span className="text-[var(--ms-ink-muted)]">{result.confidence} clarity</span>
               </p>
               <h2 id="notice-result-heading" className="mt-0.5 text-2xl font-bold text-[var(--ms-ink)]">
                 {result.title}
@@ -232,11 +232,11 @@ export function NoticeReaderView({
                 type="button"
                 disabled={savedNotice || isSavingNotice}
                 onClick={onSaveNoticeToHistory}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap shrink-0 disabled:opacity-70"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)] whitespace-nowrap shrink-0 disabled:opacity-70"
               >
                 {savedNotice ? (
                   <>
-                    <BookmarkCheck className="h-4 w-4 text-[var(--ms-ok-border)]" aria-hidden="true" />
+                    <BookmarkCheck className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
                     Saved
                   </>
                 ) : (
@@ -251,7 +251,7 @@ export function NoticeReaderView({
 
           <div
             aria-live="polite"
-            className="rounded-xl bg-[var(--ms-canvas)] p-5 text-lg leading-relaxed text-[var(--ms-ink)]"
+            className={`rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-5 text-lg leading-relaxed text-[var(--ms-ink)] ${summaryLangOpt.fontClass}`}
           >
             {activeSummary}
           </div>
@@ -260,7 +260,7 @@ export function NoticeReaderView({
             <button
               type="button"
               onClick={() => onSpeak(activeSummary, result.targetLanguage)}
-              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)]"
+              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
             >
               <Play className="h-5 w-5" aria-hidden="true" />
               {isSpeaking ? 'Replay Notice' : 'Read Notice Aloud'}
@@ -268,7 +268,7 @@ export function NoticeReaderView({
             <button
               type="button"
               onClick={onStopSpeech}
-              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)]"
+              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)]"
             >
               <Square className="h-4 w-4" aria-hidden="true" />
               Stop
@@ -292,12 +292,12 @@ export function NoticeReaderView({
               type="button"
               onClick={() => setShowRawText((v) => !v)}
               aria-expanded={showRawText}
-              className="text-sm font-semibold text-[var(--ms-accent)] hover:underline"
+              className="inline-flex min-h-[48px] items-center text-sm font-semibold text-[var(--ms-teal)] hover:underline"
             >
               {showRawText ? 'Hide exact extracted text' : 'Show exact extracted text'}
             </button>
             {showRawText && (
-              <pre className="whitespace-pre-wrap rounded-xl bg-[var(--ms-canvas)] p-4 font-mono text-xs leading-relaxed text-[var(--ms-ink)]">
+              <pre className="whitespace-pre-wrap rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-4 font-mono text-xs leading-relaxed text-[var(--ms-ink)]">
                 {result.rawText || 'No verbatim text extracted.'}
               </pre>
             )}

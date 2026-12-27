@@ -11,6 +11,8 @@ import {
   Volume2,
 } from 'lucide-react';
 import demoVideoUrl from '../assets/videos/movesight_demo_15s.mp4';
+import { TRANSIT_ARTWORKS } from '../data/sampleAssets';
+import { TransitPageHeader } from './TransitPageHeader';
 import { DEFAULT_SAFETY_DISCLAIMER, SUPPORTED_LANGUAGES } from '../utils/movesightLogic';
 import type { AppSection, BackendCapabilities } from '../types/movesight';
 
@@ -52,7 +54,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
     {
       step: '01',
       title: 'Vision OCR',
-      detail: 'Gemini Vision reads verbatim text, directional arrows, and warning symbols with confidence grading.',
+      detail: 'Extracts verbatim text, directional arrows, and warning symbols with confidence grading.',
       icon: <Camera className="h-5 w-5" aria-hidden="true" />,
     },
     {
@@ -82,43 +84,37 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
   ];
 
   return (
-    <div className="ms-enter space-y-6">
-      <section className="rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 shadow-sm sm:p-8">
-        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--ms-accent)]">
-          About MoveSight 2.0
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--ms-ink)] sm:text-4xl">
-          Making public transit signs audible across India.
-        </h1>
-        <p className="mt-3 max-w-3xl text-base leading-relaxed text-[var(--ms-ink-muted)]">
-          MoveSight helps blind and visually impaired commuters understand railway station boards,
-          platform numbers, directional arrows, warnings, and printed notices by turning visual
-          information into clear spoken guidance in their preferred Indian language.
-        </p>
-
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-5">
-            <h2 className="text-lg font-bold text-[var(--ms-ink)]">The Problem</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--ms-ink-muted)]">
-              Busy railway stations, metros, and bus terminals rely heavily on hanging boards,
-              directional arrows, warning triangles, and pasted delay notices. Without instant
-              access to that printed information, commuters must wait or rely entirely on others to
-              read basic directions.
-            </p>
+    <div className="ms-enter space-y-6 pb-10">
+      <TransitPageHeader
+        kicker="About MoveSight · Turning Signs Into Sound"
+        title="Making public transit signs audible across India."
+        description="MoveSight helps blind and visually impaired commuters understand railway station boards, platform numbers, directional arrows, warnings, and printed notices by turning visual information into clear spoken guidance in their preferred Indian language."
+        artwork={TRANSIT_ARTWORKS.stationGoldenHour}
+        bottomSlot={
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)]/90 p-5">
+              <h2 className="text-lg font-bold text-[var(--ms-ink)]">The Problem</h2>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ms-ink-muted)]">
+                Busy railway stations, metros, and bus terminals rely heavily on hanging boards,
+                directional arrows, warning triangles, and pasted delay notices. Without instant
+                access to that printed information, commuters must wait or rely entirely on others to
+                read basic directions.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)]/90 p-5">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--ms-ink)]">
+                <HeartHandshake className="h-5 w-5 text-[var(--ms-teal)]" aria-hidden="true" />
+                Our Mission &amp; Social Impact
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ms-ink-muted)]">
+                MoveSight combines accessible high-contrast UI, honest uncertainty checks, and
+                Sarvam AI multilingual voice models to deliver calm, dependable sign reading across{' '}
+                {SUPPORTED_LANGUAGES.length} major Indian languages.
+              </p>
+            </div>
           </div>
-          <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-5">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--ms-ink)]">
-              <HeartHandshake className="h-5 w-5 text-[var(--ms-accent)]" aria-hidden="true" />
-              Our Mission &amp; Social Impact
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--ms-ink-muted)]">
-              MoveSight combines accessible high-contrast UI, honest uncertainty checks, and
-              Sarvam AI multilingual voice models to deliver calm, dependable sign reading across{' '}
-              {SUPPORTED_LANGUAGES.length} major Indian languages.
-            </p>
-          </div>
-        </div>
-      </section>
+        }
+      />
 
       {/* Architecture Pipeline */}
       <section className="rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 shadow-sm sm:p-8">
@@ -135,10 +131,10 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
               className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-4"
             >
               <div className="flex items-center justify-between">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ms-surface)] text-[var(--ms-accent)] border border-[var(--ms-border)]">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-teal)]">
                   {item.icon}
                 </span>
-                <span className="font-mono text-xs font-bold text-[var(--ms-ink-muted)]">
+                <span className="font-mono text-xs font-bold tabular-nums text-[var(--ms-accent)]">
                   {item.step}
                 </span>
               </div>
@@ -165,7 +161,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
           <button
             type="button"
             onClick={() => onNavigate('languages')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-xs font-semibold text-[var(--ms-accent-ink)]"
+            className="ms-btn-press inline-flex min-h-[48px] items-center gap-1.5 rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-xs font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
           >
             Run Live Language Tests
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -181,13 +177,11 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-[var(--ms-ink)]">{svc.name}</h3>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    svc.live
-                      ? 'bg-[var(--ms-ok-bg)] text-[var(--ms-ok-ink)]'
-                      : 'bg-[var(--ms-surface-muted)] text-[var(--ms-ink-muted)]'
+                  className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                    svc.live ? 'text-[var(--ms-teal)]' : 'text-[var(--ms-ink-muted)]'
                   }`}
                 >
-                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   {svc.live ? 'Active' : 'Fallback ready'}
                 </span>
               </div>
@@ -205,7 +199,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
         <p className="mt-1 text-sm text-[var(--ms-ink-muted)]">
           Captured live with MoveSight and narrated using Sarvam Bulbul v3 human voice synthesis.
         </p>
-        <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--ms-border)] bg-slate-950">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--ms-border)] bg-[#060919]">
           <video
             src={demoVideoUrl}
             controls
@@ -219,9 +213,9 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
 
       {/* Safety Notice */}
       <aside className="flex items-start gap-3 rounded-2xl border border-[var(--ms-warn-border)] bg-[var(--ms-warn-bg)] p-5 text-[var(--ms-warn-ink)]">
-        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ms-accent)]" aria-hidden="true" />
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-wide">Safety Principle</h2>
+          <h2 className="text-sm font-bold">Safety Principle</h2>
           <p className="mt-1 text-sm leading-relaxed">{DEFAULT_SAFETY_DISCLAIMER}</p>
         </div>
       </aside>

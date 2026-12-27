@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
-  Languages,
   Loader2,
   Play,
   RefreshCw,
@@ -10,6 +9,8 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
+import { TransitPageHeader } from './TransitPageHeader';
+import { TRANSIT_ARTWORKS } from '../data/sampleAssets';
 import {
   BULBUL_SPEAKERS,
   SUPPORTED_LANGUAGES,
@@ -79,7 +80,7 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
     const res = results[lang.code];
     if (testingCode === lang.code) {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ms-surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--ms-accent)]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ms-accent)]">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           Testing live...
         </span>
@@ -87,21 +88,21 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
     }
     if (!res) {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ms-border)] px-2.5 py-1 text-xs font-medium text-[var(--ms-ink-muted)]">
+        <span className="text-xs font-medium text-[var(--ms-ink-muted)]">
           Not tested yet
         </span>
       );
     }
     if (res.translationOk && res.ttsOk) {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ms-ok-border)] bg-[var(--ms-ok-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--ms-ok-ink)]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ms-teal)]">
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
           Verified live
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--ms-danger-ink)]">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ms-danger-ink)]">
         <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
         Partial / Error
       </span>
@@ -113,113 +114,104 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
   ).length;
 
   return (
-    <div className="ms-enter space-y-6">
-      <section className="rounded-3xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--ms-accent)]">
-              <Languages className="h-4 w-4" aria-hidden="true" />
-              Multilingual Voice &amp; Diagnostics
-            </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--ms-ink)] sm:text-4xl">
-              Language Centre
-            </h1>
-            <p className="mt-2 text-base leading-relaxed text-[var(--ms-ink-muted)]">
-              Choose your preferred language across 8 Indian scripts, pick a Sarvam Bulbul v3
-              voice speaker, preview real audio, and run live Mayura v1 + Bulbul v3 checks.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={runAllTests}
-              disabled={batchRunning || testingCode !== null || !capabilities?.sarvamConfigured}
-              className="ms-btn-press inline-flex items-center gap-2 rounded-2xl bg-[var(--ms-accent)] px-5 py-3 text-sm font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-50"
-            >
-              {batchRunning ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              )}
-              {batchRunning ? 'Testing All 8...' : 'Test All 8 Languages'}
-            </button>
-          </div>
-        </div>
-
-        {/* Bulbul v3 Speaker Selector */}
-        <div className="mt-6 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-4 sm:p-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-sm font-bold text-[var(--ms-ink)]">
-                Sarvam Bulbul v3 Speaker Voice
-              </h2>
-              <p className="text-xs text-[var(--ms-ink-muted)]">
-                Saved locally for voice previews, sign readouts, and spoken replies.
-              </p>
-            </div>
-            <span className="font-mono text-xs text-[var(--ms-accent)]">
-              Active: {selectedSpeaker}
-            </span>
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-            {BULBUL_SPEAKERS.map((spk) => {
-              const active = selectedSpeaker === spk.id;
-              return (
-                <button
-                  key={spk.id}
-                  type="button"
-                  onClick={() => onSelectSpeaker(spk.id)}
-                  aria-pressed={active}
-                  className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                    active
-                      ? 'border-[var(--ms-accent)] bg-[var(--ms-accent)] text-[var(--ms-accent-ink)]'
-                      : 'border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-ink)] hover:border-[var(--ms-accent)]'
-                  }`}
-                >
-                  <div className="text-sm font-bold">{spk.label}</div>
-                  <div
-                    className={`mt-0.5 text-[11px] leading-tight ${
-                      active ? 'opacity-90' : 'text-[var(--ms-ink-muted)]'
-                    }`}
-                  >
-                    {spk.style}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Transparency note */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-4 py-3 text-xs text-[var(--ms-ink-muted)]">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--ms-accent)]" aria-hidden="true" />
-            <span>
-              Mixed-language &amp; station-name preservation enabled: platform numbers, train IDs,
-              and gate letters are kept intact during translation.
-            </span>
-          </div>
-          {Object.keys(results).length > 0 && (
-            <span className="font-mono font-semibold text-[var(--ms-ink)] tabular-nums">
-              {verifiedCount}/{SUPPORTED_LANGUAGES.length} passed live
-            </span>
-          )}
-        </div>
-
-        {globalError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-2xl border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] px-4 py-3 text-sm text-[var(--ms-danger-ink)]"
+    <div className="ms-enter space-y-6 pb-10">
+      <TransitPageHeader
+        kicker="Multilingual Voice & Diagnostics · Sarvam AI"
+        title="Language Centre"
+        description="Choose your preferred language across 8 Indian scripts, pick a Sarvam Bulbul v3 voice speaker, preview real audio, and run live Mayura v1 + Bulbul v3 checks."
+        artwork={TRANSIT_ARTWORKS.transitTerminalNight}
+        rightSlot={
+          <button
+            type="button"
+            onClick={runAllTests}
+            disabled={batchRunning || testingCode !== null || !capabilities?.sarvamConfigured}
+            className="ms-btn-press inline-flex min-h-[52px] items-center gap-2 rounded-2xl bg-[var(--ms-accent)] px-5 py-3 text-sm font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-50 whitespace-nowrap"
           >
-            {globalError}
+            {batchRunning ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            )}
+            {batchRunning ? 'Testing All 8...' : 'Test All 8 Languages'}
+          </button>
+        }
+        bottomSlot={
+          <div className="space-y-4">
+            {/* Bulbul v3 Speaker Selector */}
+            <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)]/90 p-4 sm:p-5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-sm font-bold text-[var(--ms-ink)]">
+                    Sarvam Bulbul v3 Speaker Voice
+                  </h2>
+                  <p className="text-xs text-[var(--ms-ink-muted)]">
+                    Saved locally for voice previews, sign readouts, and spoken replies.
+                  </p>
+                </div>
+                <span className="font-mono text-xs text-[var(--ms-teal)]">
+                  Active speaker: {selectedSpeaker}
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                {BULBUL_SPEAKERS.map((spk) => {
+                  const active = selectedSpeaker === spk.id;
+                  return (
+                    <button
+                      key={spk.id}
+                      type="button"
+                      onClick={() => onSelectSpeaker(spk.id)}
+                      aria-pressed={active}
+                      className={`min-h-[54px] rounded-xl border px-3 py-2 text-left transition-colors ${
+                        active
+                          ? 'border-[var(--ms-accent)] bg-[var(--ms-accent)] text-[var(--ms-accent-ink)]'
+                          : 'border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-ink)] hover:border-[var(--ms-teal)]'
+                      }`}
+                    >
+                      <div className="text-sm font-bold">{spk.label}</div>
+                      <div
+                        className={`mt-0.5 text-[11px] leading-tight ${
+                          active ? 'font-semibold opacity-90' : 'text-[var(--ms-ink-muted)]'
+                        }`}
+                      >
+                        {spk.style}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Transparency note */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)]/80 px-4 py-3 text-xs text-[var(--ms-ink-muted)]">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--ms-teal)]" aria-hidden="true" />
+                <span>
+                  Mixed-language &amp; station-name preservation enabled: platform numbers, train IDs,
+                  and gate letters are kept intact during translation.
+                </span>
+              </div>
+              {Object.keys(results).length > 0 && (
+                <span className="font-mono font-semibold text-[var(--ms-teal)] tabular-nums">
+                  {verifiedCount}/{SUPPORTED_LANGUAGES.length} passed live
+                </span>
+              )}
+            </div>
+
+            {globalError && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] px-4 py-3 text-sm text-[var(--ms-danger-ink)]"
+              >
+                {globalError}
+              </div>
+            )}
           </div>
-        )}
-      </section>
+        }
+      />
 
       {/* 8 Language Cards */}
-      <section aria-label="Supported languages" className="grid gap-4 md:grid-cols-2">
+      <section aria-label="Supported languages" className="grid gap-5 md:grid-cols-2">
         {SUPPORTED_LANGUAGES.map((lang) => {
           const isDefault = selectedLanguage === lang.code;
           const result = results[lang.code];
@@ -237,9 +229,7 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2
-                        className={`text-2xl font-bold text-[var(--ms-ink)] ${lang.fontClass}`}
-                      >
+                      <h2 className={`text-2xl font-bold text-[var(--ms-ink)] ${lang.fontClass}`}>
                         {lang.nativeLabel}
                       </h2>
                       <span className="text-sm font-medium text-[var(--ms-ink-muted)]">
@@ -285,9 +275,9 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectLanguage(lang.code)}
-                  className={`ms-btn-press inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold ${
+                  className={`ms-btn-press inline-flex min-h-[48px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${
                     isDefault
-                      ? 'bg-[var(--ms-ok-bg)] text-[var(--ms-ok-ink)] border border-[var(--ms-ok-border)]'
+                      ? 'border border-[var(--ms-ok-border)] bg-[var(--ms-ok-bg)] text-[var(--ms-ok-ink)]'
                       : 'bg-[var(--ms-accent)] text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]'
                   }`}
                 >
@@ -309,9 +299,9 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
                   onClick={() =>
                     onSpeakPreview(lang.sampleGreeting, lang.code, selectedSpeaker)
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)]"
+                  className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-xs font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)]"
                 >
-                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Volume2 className="h-3.5 w-3.5 text-[var(--ms-teal)]" aria-hidden="true" />
                   Play Voice Preview
                 </button>
 
@@ -319,14 +309,14 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
                   type="button"
                   onClick={() => runLanguageTest(lang.code)}
                   disabled={isTesting || batchRunning || !capabilities?.sarvamConfigured}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-50"
+                  className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-xs font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-50"
                 >
                   {isTesting ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   ) : (
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Play className="h-3.5 w-3.5 text-[var(--ms-accent)]" aria-hidden="true" />
                   )}
-                  Test Language Live
+                  Test Live
                 </button>
               </div>
             </article>

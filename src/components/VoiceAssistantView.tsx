@@ -14,7 +14,9 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
+import { TransitPageHeader } from './TransitPageHeader';
 import { VoiceWaveform } from './VoiceWaveform';
+import { TRANSIT_ARTWORKS } from '../data/sampleAssets';
 import { SUPPORTED_LANGUAGES, getLanguageOption, parseVoiceCommand } from '../utils/movesightLogic';
 import type {
   BackendCapabilities,
@@ -398,43 +400,42 @@ export function VoiceAssistantView({
   const isBusySpeaking = speechPhase === 'speaking' || speechPhase === 'synthesizing';
 
   return (
-    <div className="space-y-8 pb-10">
-      {/* Header + Language Switch */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--ms-ink)]">
-            Interactive Voice Studio
-          </h1>
-          <p className="mt-1.5 max-w-[62ch] text-base text-[var(--ms-ink-muted)]">
-            Speak commands like &ldquo;Repeat&rdquo; or ask natural questions across 8 Indian languages using Sarvam Saaras v4, Sarvam 105B, and Bulbul v3.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <label htmlFor="voice-language-select" className="text-sm font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
-            Language
-          </label>
-          <select
-            id="voice-language-select"
-            value={language}
-            onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-            className={`min-h-[42px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-3 py-1.5 text-sm font-semibold text-[var(--ms-ink)] ${getLanguageOption(language).fontClass}`}
-          >
-            {SUPPORTED_LANGUAGES.map((opt) => (
-              <option key={opt.code} value={opt.code}>
-                {opt.label} ({opt.nativeLabel})
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+    <div className="ms-enter space-y-6 pb-10">
+      <TransitPageHeader
+        kicker="Spoken Assistant · Saaras v4 · Sarvam 105B · Bulbul v3"
+        title="Voice Studio"
+        description="Speak commands like Repeat or ask natural questions across 8 Indian languages using Sarvam AI."
+        artwork={TRANSIT_ARTWORKS.transitTerminalNight}
+        rightSlot={
+          <div className="flex flex-col gap-1.5 sm:min-w-[230px]">
+            <label
+              htmlFor="voice-language-select"
+              className="text-xs font-semibold uppercase tracking-wider text-[var(--ms-teal)]"
+            >
+              Active Language
+            </label>
+            <select
+              id="voice-language-select"
+              value={language}
+              onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
+              className={`min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[#060919]/90 px-3.5 py-2 text-sm font-semibold text-[var(--ms-ink)] focus:border-[var(--ms-teal)] ${getLanguageOption(language).fontClass}`}
+            >
+              {SUPPORTED_LANGUAGES.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label} ({opt.nativeLabel})
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
       {/* Main Split: Animated Mic Orb + Live Sarvam Conversation */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Acoustic Microphone Orb */}
-        <section className="flex flex-col items-center justify-center gap-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-7 text-center lg:col-span-5">
+        <section className="flex flex-col items-center justify-center gap-5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-6 sm:p-7 text-center lg:col-span-5">
           {activeContextLabel && (
-            <p className="rounded-xl border border-[var(--ms-accent)]/30 bg-[var(--ms-accent)]/8 px-3 py-1.5 text-xs font-semibold text-[var(--ms-accent)]">
+            <p className="border-l-2 border-[var(--ms-teal)] pl-3 text-left text-xs font-semibold text-[var(--ms-teal)]">
               Context loaded: {activeContextLabel}
             </p>
           )}
@@ -445,7 +446,7 @@ export function VoiceAssistantView({
               <>
                 <span
                   aria-hidden="true"
-                  className="ms-ripple-1 pointer-events-none absolute inset-3 rounded-full border-2 border-[var(--ms-danger-border)]/70"
+                  className="ms-ripple-1 pointer-events-none absolute inset-3 rounded-full border-2 border-[var(--ms-danger-border)]/75"
                 />
                 <span
                   aria-hidden="true"
@@ -462,11 +463,11 @@ export function VoiceAssistantView({
               <>
                 <span
                   aria-hidden="true"
-                  className="ms-ripple-1 pointer-events-none absolute inset-3 rounded-full border-2 border-[var(--ms-accent)]/60"
+                  className="ms-ripple-1 pointer-events-none absolute inset-3 rounded-full border-2 border-[var(--ms-teal)]/70"
                 />
                 <span
                   aria-hidden="true"
-                  className="ms-ripple-2 pointer-events-none absolute inset-3 rounded-full border-2 border-[var(--ms-accent)]/40"
+                  className="ms-ripple-2 pointer-events-none absolute inset-3 rounded-full border-2 border-[var(--ms-teal)]/45"
                 />
               </>
             )}
@@ -476,7 +477,7 @@ export function VoiceAssistantView({
               disabled={isTranscribing || isThinking}
               onClick={isRecording ? stopRecording : startSarvamRecording}
               aria-pressed={isRecording}
-              className={`ms-btn-press relative z-10 flex h-28 w-28 items-center justify-center rounded-full border-4 shadow-lg disabled:opacity-70 ${
+              className={`ms-btn-press relative z-10 flex h-28 w-28 items-center justify-center rounded-full border-4 shadow-xl disabled:opacity-70 ${
                 isRecording
                   ? 'border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] text-[var(--ms-danger-ink)]'
                   : 'border-[var(--ms-accent)] bg-[var(--ms-accent)] text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]'
@@ -494,13 +495,13 @@ export function VoiceAssistantView({
           </div>
 
           {/* Live Microphone or Sarvam Speech Waveform */}
-          <div className="flex min-h-[44px] w-full max-w-[260px] flex-col items-center justify-center gap-2">
+          <div className="flex min-h-[48px] w-full max-w-[260px] flex-col items-center justify-center gap-2">
             <VoiceWaveform
               active={isRecording || speechPhase === 'speaking'}
               levels={isRecording ? micLevels : undefined}
               bars={14}
               size="lg"
-              barClassName={isRecording ? 'bg-[var(--ms-danger-border)]' : 'bg-[var(--ms-accent)]'}
+              barClassName={isRecording ? 'bg-[var(--ms-danger-border)]' : 'bg-[var(--ms-teal)]'}
             />
           </div>
 
@@ -518,11 +519,11 @@ export function VoiceAssistantView({
                 ? 'Speaking aloud...'
                 : 'Tap to speak to MoveSight'}
             </p>
-            <p className="text-xs text-[var(--ms-ink-muted)]">
+            <p className="text-xs font-medium text-[var(--ms-teal)]">
               {speechPhase === 'speaking' && speechProvider
                 ? speechProvider
                 : capabilities?.sarvamServices.sttSaaras
-                ? 'Powered by Sarvam Saaras v4 · 105B · Bulbul v3'
+                ? 'Sarvam Saaras v4 · 105B · Bulbul v3 ready'
                 : 'Browser speech recognition fallback active'}
             </p>
           </div>
@@ -531,7 +532,7 @@ export function VoiceAssistantView({
             <button
               type="button"
               onClick={onStopSpeech}
-              className="ms-btn-press inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--ms-danger-bg)] px-5 py-2 text-sm font-semibold text-[var(--ms-danger-ink)]"
+              className="ms-btn-press inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-danger-ink)]"
             >
               <Square className="h-4 w-4 fill-current" aria-hidden="true" />
               Stop Speaking
@@ -547,7 +548,7 @@ export function VoiceAssistantView({
                 Heard: <span className="font-semibold text-[var(--ms-ink)]">&ldquo;{lastTranscript}&rdquo;</span>
               </p>
               <p className="mt-1 text-[var(--ms-ink-muted)]">
-                Action: <span className="font-semibold text-[var(--ms-accent)]">{lastActionLabel}</span>
+                Action: <span className="font-semibold text-[var(--ms-teal)]">{lastActionLabel}</span>
                 {lastProvider ? ` · ${lastProvider}` : ''}
               </p>
             </div>
@@ -567,7 +568,7 @@ export function VoiceAssistantView({
         {/* Right: Interactive Conversation Feed with Sarvam 105B + Bulbul v3 */}
         <section
           aria-labelledby="voice-chat-heading"
-          className="flex flex-col justify-between gap-4 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5 lg:col-span-7"
+          className="flex flex-col justify-between gap-4 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5 sm:p-6 lg:col-span-7"
         >
           <div className="space-y-1">
             <h2 id="voice-chat-heading" className="text-xl font-bold text-[var(--ms-ink)]">
@@ -580,7 +581,7 @@ export function VoiceAssistantView({
 
           <div
             aria-live="polite"
-            className="flex min-h-[250px] max-h-[360px] flex-1 flex-col gap-3 overflow-y-auto rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-4"
+            className="flex min-h-[260px] max-h-[380px] flex-1 flex-col gap-3 overflow-y-auto rounded-xl border border-[var(--ms-border)] bg-[#060919]/80 p-4"
           >
             {chatMessages.length === 0 && !isThinking ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -593,7 +594,7 @@ export function VoiceAssistantView({
                       key={prompt}
                       type="button"
                       onClick={() => handleParsedTranscript(prompt, 'Quick prompt')}
-                      className="ms-card-interactive min-h-[44px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-2.5 text-left text-sm font-medium text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
+                      className={`ms-card-interactive min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-2.5 text-left text-sm font-medium text-[var(--ms-ink)] hover:border-[var(--ms-teal)] hover:text-[var(--ms-teal)] ${getLanguageOption(language).fontClass}`}
                     >
                       {prompt}
                     </button>
@@ -612,21 +613,21 @@ export function VoiceAssistantView({
                     <div
                       className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${getLanguageOption(msg.language).fontClass} ${
                         msg.role === 'user'
-                          ? 'bg-[var(--ms-accent)] text-[var(--ms-accent-ink)]'
+                          ? 'bg-[var(--ms-accent)] font-medium text-[var(--ms-accent-ink)]'
                           : 'border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-ink)]'
                       }`}
                     >
                       <p>{msg.text}</p>
                     </div>
-                    <div className="flex items-center gap-2 px-1 text-[11px] text-[var(--ms-ink-muted)]">
+                    <div className="flex items-center gap-3 px-1 text-xs text-[var(--ms-ink-muted)]">
                       <span>{msg.provider}</span>
                       {msg.role === 'assistant' && (
                         <button
                           type="button"
                           onClick={() => onSpeakText(msg.text, msg.language)}
-                          className="inline-flex items-center gap-1 font-semibold text-[var(--ms-accent)] hover:underline"
+                          className="inline-flex min-h-[48px] items-center gap-1.5 px-2 font-semibold text-[var(--ms-teal)] hover:underline"
                         >
-                          <Volume2 className="h-3 w-3" aria-hidden="true" />
+                          <Volume2 className="h-4 w-4" aria-hidden="true" />
                           Replay
                         </button>
                       )}
@@ -635,11 +636,11 @@ export function VoiceAssistantView({
                 ))}
 
                 {isThinking && (
-                  <div className="ms-enter flex items-center gap-2 self-start rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-3 text-sm text-[var(--ms-ink-muted)]">
+                  <div className="ms-enter flex items-center gap-2.5 self-start rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-4 py-3 text-sm text-[var(--ms-ink-muted)]">
                     <span className="inline-flex gap-1" aria-hidden="true">
-                      <span className="ms-dot-1 h-2 w-2 rounded-full bg-[var(--ms-accent)]" />
-                      <span className="ms-dot-2 h-2 w-2 rounded-full bg-[var(--ms-accent)]" />
-                      <span className="ms-dot-3 h-2 w-2 rounded-full bg-[var(--ms-accent)]" />
+                      <span className="ms-dot-1 h-2 w-2 rounded-full bg-[var(--ms-teal)]" />
+                      <span className="ms-dot-2 h-2 w-2 rounded-full bg-[var(--ms-teal)]" />
+                      <span className="ms-dot-3 h-2 w-2 rounded-full bg-[var(--ms-teal)]" />
                     </span>
                     Sarvam 105B is preparing your spoken answer...
                   </div>
@@ -665,7 +666,7 @@ export function VoiceAssistantView({
                   ? 'ప్రశ్న అడగండి లేదా కమాండ్ టైప్ చేయండి...'
                   : 'Ask a question or type a command...'
               }
-              className="min-h-[48px] flex-1 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 text-sm text-[var(--ms-ink)] placeholder:text-[var(--ms-ink-muted)]"
+              className="min-h-[48px] flex-1 rounded-xl border border-[var(--ms-border)] bg-[#060919]/85 px-4 text-sm text-[var(--ms-ink)] placeholder:text-[var(--ms-ink-muted)] focus:border-[var(--ms-teal)]"
             />
             <button
               type="submit"
@@ -705,9 +706,9 @@ export function VoiceAssistantView({
                   setLastProvider('Touch button control');
                   onExecuteCommand(btn.action);
                 }}
-                className="ms-card-interactive group flex min-h-[78px] flex-col items-start justify-center gap-1 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-4 text-left hover:border-[var(--ms-accent)]"
+                className="ms-card-interactive group flex min-h-[78px] flex-col items-start justify-center gap-1 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-4 text-left hover:border-[var(--ms-teal)]"
               >
-                <span className="flex items-center gap-2 text-base font-semibold text-[var(--ms-ink)] group-hover:text-[var(--ms-accent)]">
+                <span className="flex items-center gap-2 text-base font-semibold text-[var(--ms-ink)] group-hover:text-[var(--ms-teal)]">
                   <Icon className="h-5 w-5 text-[var(--ms-accent)] transition-transform group-hover:scale-110" aria-hidden="true" />
                   {btn.label}
                 </span>

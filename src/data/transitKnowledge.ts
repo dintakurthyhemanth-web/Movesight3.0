@@ -162,6 +162,13 @@ export const TRANSIT_KNOWLEDGE_BASE: readonly TransitSymbolEntry[] = [
   },
 ];
 
+const SINGLE_CONCEPT_CATEGORY_DEFAULT: Partial<Record<SignCategory, string>> = {
+  platform: 'platform',
+  warning: 'warning',
+  stop: 'stop',
+  exit: 'exit',
+};
+
 /**
  * Lightweight deterministic keyword retrieval returning up to 3 verified
  * railway/metro knowledge entries relevant to an extracted sign or question.
@@ -173,17 +180,22 @@ export function retrieveTransitKnowledge(params: {
   limit?: number;
 }): TransitSymbolEntry[] {
   const maxItems = params.limit ?? 3;
-  const corpus = [params.text, params.category ?? '', ...(params.symbols ?? [])]
+  const corpus = [params.text, ...(params.symbols ?? [])]
     .join(' ')
     .toLowerCase();
 
   const scored = TRANSIT_KNOWLEDGE_BASE.map((entry) => {
-    let score = 0;
-    if (params.category && entry.category === params.category) score += 2;
+    let keywordScore = 0;
     for (const kw of entry.keywords) {
-      if (corpus.includes(kw)) score += 3;
+      if (corpus.includes(kw)) keywordScore += 3;
     }
-    if (corpus.includes(entry.label.toLowerCase())) score += 4;
+    if (corpus.includes(entry.label.toLowerCase())) keywordScore += 4;
+
+    const categoryMatches =
+      Boolean(params.category && entry.category === params.category) &&
+      (keywordScore > 0 || SINGLE_CONCEPT_CATEGORY_DEFAULT[params.category!] === entry.id);
+
+    const score = keywordScore + (categoryMatches ? 2 : 0);
     return { entry, score };
   })
     .filter((item) => item.score > 0)
