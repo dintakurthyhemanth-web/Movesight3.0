@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_LANGUAGE_CODES,
   buildSafetyNote,
   clampSpeechRate,
+  detectLanguageFromText,
   formatProviderSummary,
+  isSupportedLanguageCode,
+  isSupportedSpeaker,
   nextLanguage,
   normalizeCategory,
   parseVoiceCommand,
@@ -12,6 +16,7 @@ import {
   truncateForFirestore,
   validateUploadMetadata,
 } from './movesightLogic';
+import { retrieveTransitKnowledge } from '../data/transitKnowledge';
 
 test('shouldRejectAsUnclear rejects unreadable, low confidence, or empty extractions', () => {
   assert.equal(
@@ -36,7 +41,7 @@ test('shouldRejectAsUnclear rejects unreadable, low confidence, or empty extract
   );
 });
 
-test('parseVoiceCommand recognises English, Hindi, and Telugu command intents', () => {
+test('parseVoiceCommand recognises all 8 languages and MoveSight 2.0 navigation intents', () => {
   assert.equal(parseVoiceCommand('Repeat please').intent, 'repeat');
   assert.equal(parseVoiceCommand('Explain again').intent, 'explain');
   assert.equal(parseVoiceCommand('Read the result').intent, 'read_result');
@@ -45,15 +50,62 @@ test('parseVoiceCommand recognises English, Hindi, and Telugu command intents', 
   assert.equal(parseVoiceCommand('Switch to Telugu').language, 'te-IN');
   assert.equal(parseVoiceCommand('हिन्दी में बोलो').language, 'hi-IN');
   assert.equal(parseVoiceCommand('తెలుగు').language, 'te-IN');
+  assert.equal(parseVoiceCommand('தமிழ்').language, 'ta-IN');
+  assert.equal(parseVoiceCommand('ಕನ್ನಡ').language, 'kn-IN');
+  assert.equal(parseVoiceCommand('മലയാളം').language, 'ml-IN');
+  assert.equal(parseVoiceCommand('বাংলা').language, 'bn-IN');
+  assert.equal(parseVoiceCommand('मराठी').language, 'mr-IN');
+  assert.equal(parseVoiceCommand('Open dashboard').intent, 'navigate_dashboard');
+  assert.equal(parseVoiceCommand('Open language centre').intent, 'navigate_languages');
+  assert.equal(parseVoiceCommand('Open about').intent, 'navigate_about');
   assert.equal(parseVoiceCommand('Open camera').intent, 'navigate_scan');
   assert.equal(parseVoiceCommand('Open station notice').intent, 'navigate_notice');
   assert.equal(parseVoiceCommand('   ').intent, 'unknown');
 });
 
-test('nextLanguage cycles cleanly through en-IN -> hi-IN -> te-IN -> en-IN', () => {
-  assert.equal(nextLanguage('en-IN'), 'hi-IN');
-  assert.equal(nextLanguage('hi-IN'), 'te-IN');
-  assert.equal(nextLanguage('te-IN'), 'en-IN');
+test('nextLanguage cycles cleanly across all 8 supported Indian languages', () => {
+  let cursor = ALL_LANGUAGE_CODES[0];
+  const seen: string[] = [cursor];
+  for (let i = 0; i < ALL_LANGUAGE_CODES.length; i += 1) {
+    cursor = nextLanguage(cursor);
+    seen.push(cursor);
+  }
+  assert.equal(seen[0], seen[seen.length - 1]);
+  assert.equal(new Set(seen.slice(0, -1)).size, 8);
+  assert.equal(isSupportedLanguageCode('ta-IN'), true);
+  assert.equal(isSupportedLanguageCode('xx-YY'), false);
+});
+
+test('detectLanguageFromText distinguishes regional Indian scripts', () => {
+  assert.equal(detectLanguageFromText('Platform 3'), 'en-IN');
+  assert.equal(detectLanguageFromText('ప్లాట్‌ఫారమ్ 3'), 'te-IN');
+  assert.equal(detectLanguageFromText('प्लेटफॉर्म 3 पर जाएं'), 'hi-IN');
+  assert.equal(detectLanguageFromText('मराठी पाटी आहे'), 'mr-IN');
+  assert.equal(detectLanguageFromText('நடைமேடை 3'), 'ta-IN');
+  assert.equal(detectLanguageFromText('ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ 3'), 'kn-IN');
+  assert.equal(detectLanguageFromText('പ്ലാറ്റ്ഫോം 3'), 'ml-IN');
+  assert.equal(detectLanguageFromText('প্ল্যাটফর্ম ৩'), 'bn-IN');
+  assert.equal(detectLanguageFromText('1234'), null);
+});
+
+test('isSupportedSpeaker validates verified lowercase Bulbul v3 speakers', () => {
+  assert.equal(isSupportedSpeaker('ishita'), true);
+  assert.equal(isSupportedSpeaker('priya'), true);
+  assert.equal(isSupportedSpeaker('shubh'), true);
+  assert.equal(isSupportedSpeaker('unknown_speaker'), false);
+});
+
+test('retrieveTransitKnowledge matches relevant verified railway and metro entries', () => {
+  const hits = retrieveTransitKnowledge({
+    text: 'CAUTION Mind the gap yellow warning triangle',
+    category: 'warning',
+    symbols: ['exclamation triangle'],
+  });
+  assert.ok(hits.length >= 1);
+  assert.equal(hits[0].id, 'warning');
+
+  const liftHits = retrieveTransitKnowledge({ text: 'Accessible Lift Elevator to Platform 2' });
+  assert.ok(liftHits.some((h) => h.id === 'lift'));
 });
 
 test('validateUploadMetadata accepts valid images and rejects bad types or oversized files', () => {

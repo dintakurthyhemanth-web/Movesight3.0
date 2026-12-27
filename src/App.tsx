@@ -18,16 +18,22 @@ import {
   FileText,
   History,
   Home,
+  Info,
+  Languages,
+  LayoutDashboard,
   Menu,
   Mic,
   Settings,
   Upload,
   X,
 } from 'lucide-react';
+import { AboutView } from './components/AboutView';
+import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HistoryView } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
 import { ImageUploadView } from './components/ImageUploadView';
+import { LanguageCentreView } from './components/LanguageCentreView';
 import { NoticeReaderView } from './components/NoticeReaderView';
 import { ResultsView } from './components/ResultsView';
 import { SarvamVoiceDock } from './components/SarvamVoiceDock';
@@ -48,6 +54,8 @@ import {
   clampSpeechRate,
   formatProviderSummary,
   getLanguageOption,
+  isSupportedLanguageCode,
+  isSupportedSpeaker,
   nextLanguage,
   sanitizeStringList,
   truncateForFirestore,
@@ -55,6 +63,8 @@ import {
 import type {
   AppSection,
   BackendCapabilities,
+  BulbulSpeaker,
+  FeedbackCategory,
   LanguageCode,
   NoticeAnalysisResponse,
   SavedScanRecord,
@@ -71,6 +81,7 @@ const LOCAL_PREFS_KEY = 'movesight_preferences_v1';
 const DEFAULT_PREFERENCES: UserPreferences = {
   displayName: '',
   language: 'en-IN',
+  preferredSpeaker: 'ishita',
   speechRate: 1.0,
   autoSpeak: true,
   highContrast: false,
@@ -86,7 +97,13 @@ function loadGuestPreferences(): UserPreferences {
     return {
       displayName: typeof parsed.displayName === 'string' ? parsed.displayName.slice(0, 100) : '',
       language:
-        parsed.language === 'hi-IN' || parsed.language === 'te-IN' ? parsed.language : 'en-IN',
+        typeof parsed.language === 'string' && isSupportedLanguageCode(parsed.language)
+          ? parsed.language
+          : 'en-IN',
+      preferredSpeaker:
+        typeof parsed.preferredSpeaker === 'string' && isSupportedSpeaker(parsed.preferredSpeaker)
+          ? parsed.preferredSpeaker
+          : 'ishita',
       speechRate: clampSpeechRate(Number(parsed.speechRate ?? 1.0)),
       autoSpeak: typeof parsed.autoSpeak === 'boolean' ? parsed.autoSpeak : true,
       highContrast: typeof parsed.highContrast === 'boolean' ? parsed.highContrast : false,
@@ -193,7 +210,10 @@ export function App() {
             setPreferences((prev) => ({
               displayName: typeof data.displayName === 'string' ? data.displayName : nextUser.displayName || '',
               language:
-                data.language === 'hi-IN' || data.language === 'te-IN' ? data.language : prev.language,
+                typeof data.language === 'string' && isSupportedLanguageCode(data.language)
+                  ? data.language
+                  : prev.language,
+              preferredSpeaker: prev.preferredSpeaker,
               speechRate: clampSpeechRate(Number(data.speechRate ?? prev.speechRate)),
               autoSpeak: typeof data.autoSpeak === 'boolean' ? data.autoSpeak : prev.autoSpeak,
               highContrast: typeof data.highContrast === 'boolean' ? data.highContrast : prev.highContrast,
@@ -257,17 +277,19 @@ export function App() {
   }, [authReady, user, loadUserScans]);
 
   const speakText = useCallback(
-    async (text: string, lang: LanguageCode) => {
+    async (text: string, lang?: LanguageCode, speakerOverride?: BulbulSpeaker) => {
       if (!text.trim()) return;
-      setLastSpoken({ text, lang });
+      const targetLang = lang ?? preferences.language;
+      setLastSpoken({ text, lang: targetLang });
       await speechController.speak({
         text,
-        languageCode: lang,
+        languageCode: targetLang,
         speechRate: preferences.speechRate,
         preferSarvam: Boolean(capabilities?.sarvamServices.ttsBulbul),
+        speaker: speakerOverride ?? preferences.preferredSpeaker,
       });
     },
-    [capabilities, preferences.speechRate]
+    [capabilities, preferences.language, preferences.preferredSpeaker, preferences.speechRate]
   );
 
   const handleAskSarvam = useCallback(
@@ -746,10 +768,7 @@ export function App() {
     }
   };
 
-  const handleSubmitFeedback = async (
-    category: 'recognition' | 'audio' | 'accessibility' | 'general',
-    message: string
-  ) => {
+  const handleSubmitFeedback = async (category: FeedbackCategory, message: string) => {
     if (!user) throw new Error('Please sign in with Google before sending feedback.');
     await addDoc(collection(db, 'feedback'), {
       userId: user.uid,
@@ -816,6 +835,15 @@ export function App() {
         speakText(`Language switched to ${label}.`, nextLang);
         break;
       }
+      case 'navigate_dashboard':
+        navigate('dashboard');
+        break;
+      case 'navigate_languages':
+        navigate('languages');
+        break;
+      case 'navigate_about':
+        navigate('about');
+        break;
       case 'navigate_scan':
         navigate('scan');
         break;
@@ -838,11 +866,11 @@ export function App() {
   };
 
   const navLinks: Array<{ id: AppSection; label: string }> = [
+    { id: 'dashboard', label: 'Dashboard' },
     { id: 'scan', label: 'Scan' },
+    { id: 'languages', label: 'Languages' },
     { id: 'notice', label: 'Notice' },
     { id: 'voice', label: 'Voice' },
-    { id: 'history', label: 'History' },
-    { id: 'settings', label: 'Settings' },
   ];
 
   return (
@@ -925,6 +953,67 @@ export function App() {
             />
           )}
 
+          {activeSection === 'dashboard' && (
+            <DashboardView
+              preferences={preferences}
+              recentScans={scans}
+              onNavigate={navigate}
+              onUpdatePreferences={updatePreferences}
+              onSpeak={speakText}
+              onReplayScan={(rec) => {
+                setScanResult({
+                  extraction: {
+                    readable: true,
+                    confidence: rec.confidence,
+                    category: rec.category,
+                    originalText: rec.originalText,
+                    detectedLines: rec.originalText ? [rec.originalText] : [],
+                    arrows: rec.arrows,
+                    symbols: rec.symbols,
+                    blurOrQualityIssue: '',
+                    visionProvider: 'Saved Scan History',
+                  },
+                  instructionEn: rec.instructionEn,
+                  instructionTranslated: rec.instructionTranslated,
+                  targetLanguage: rec.targetLanguage,
+                  safetyNote:
+                    'Replayed from saved scan history. Always confirm live station conditions with announcements or staff.',
+                  isUnclear: rec.category === 'unclear',
+                  providers: {
+                    vision: rec.providerSummary || 'Saved scan',
+                    interpretation: 'Saved scan record',
+                    translation: 'Saved translation',
+                  },
+                  warnings: [],
+                });
+                setScanPreviewUrl(null);
+                setSavedScanToHistory(true);
+                navigate('results');
+              }}
+            />
+          )}
+
+          {activeSection === 'languages' && (
+            <LanguageCentreView
+              selectedLanguage={preferences.language}
+              selectedSpeaker={preferences.preferredSpeaker}
+              capabilities={capabilities}
+              onSelectLanguage={(lang) => {
+                updatePreferences({ language: lang });
+                announce(`Default language set to ${getLanguageOption(lang).label}.`);
+              }}
+              onSelectSpeaker={(spk) => {
+                updatePreferences({ preferredSpeaker: spk });
+                announce(`Voice speaker set to ${spk}.`);
+              }}
+              onSpeakPreview={(text, lang, speaker) => speakText(text, lang, speaker)}
+            />
+          )}
+
+          {activeSection === 'about' && (
+            <AboutView capabilities={capabilities} onNavigate={navigate} />
+          )}
+
           {activeSection === 'scan' && (
             <ScanCameraView
               language={preferences.language}
@@ -968,6 +1057,7 @@ export function App() {
               onScanAgain={() => navigate('scan')}
               onAskByVoice={() => navigate('voice')}
               onSignInPrompt={() => navigate('history')}
+              onQuickFeedback={handleSubmitFeedback}
             />
           )}
 
@@ -1059,14 +1149,14 @@ export function App() {
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 text-sm text-[var(--ms-ink-muted)]">
             <p>MoveSight · Assistive transit information tool. Not a replacement for a cane, guide dog, or station staff.</p>
             <div className="flex items-center gap-5 shrink-0">
-              <button type="button" onClick={() => navigate('results')} className="hover:text-[var(--ms-ink)] whitespace-nowrap">
-                Results
+              <button type="button" onClick={() => navigate('history')} className="hover:text-[var(--ms-ink)] whitespace-nowrap">
+                History
               </button>
-              <button type="button" onClick={() => navigate('upload')} className="hover:text-[var(--ms-ink)] whitespace-nowrap">
-                Upload
+              <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--ms-ink)] whitespace-nowrap">
+                About
               </button>
               <button type="button" onClick={() => navigate('settings')} className="hover:text-[var(--ms-ink)] whitespace-nowrap">
-                Privacy &amp; Feedback
+                Settings &amp; Feedback
               </button>
             </div>
           </div>
@@ -1139,10 +1229,13 @@ export function App() {
               </div>
               <div className="grid grid-cols-1 gap-2">
                 {[
+                  { id: 'dashboard' as const, label: 'Dashboard', icon: LayoutDashboard },
+                  { id: 'languages' as const, label: 'Language Centre', icon: Languages },
                   { id: 'upload' as const, label: 'Image Upload', icon: Upload },
                   { id: 'results' as const, label: 'Results and Instructions', icon: Camera },
                   { id: 'voice' as const, label: 'Voice Assistant', icon: Mic },
                   { id: 'history' as const, label: 'Scan History', icon: History },
+                  { id: 'about' as const, label: 'About MoveSight', icon: Info },
                   { id: 'settings' as const, label: 'Settings', icon: Settings },
                 ].map((item) => {
                   const Icon = item.icon;

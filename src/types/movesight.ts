@@ -1,4 +1,21 @@
-export type LanguageCode = 'en-IN' | 'hi-IN' | 'te-IN';
+export type LanguageCode =
+  | 'en-IN'
+  | 'te-IN'
+  | 'hi-IN'
+  | 'ta-IN'
+  | 'kn-IN'
+  | 'ml-IN'
+  | 'bn-IN'
+  | 'mr-IN';
+
+export type BulbulSpeaker =
+  | 'ishita'
+  | 'priya'
+  | 'shubh'
+  | 'ritu'
+  | 'simran'
+  | 'kavya'
+  | 'roopa';
 
 export type SignCategory =
   | 'exit'
@@ -17,13 +34,25 @@ export type ScanSourceType = 'camera' | 'upload' | 'notice' | 'sample';
 
 export type AppSection =
   | 'home'
+  | 'dashboard'
   | 'scan'
   | 'upload'
   | 'results'
   | 'voice'
+  | 'languages'
   | 'notice'
   | 'history'
+  | 'about'
   | 'settings';
+
+export type FeedbackCategory =
+  | 'recognition'
+  | 'translation'
+  | 'pronunciation'
+  | 'unclear'
+  | 'audio'
+  | 'accessibility'
+  | 'general';
 
 export interface ExtractionResult {
   readable: boolean;
@@ -44,6 +73,7 @@ export interface ScanAnalysisResponse {
   targetLanguage: LanguageCode;
   safetyNote: string;
   isUnclear: boolean;
+  knowledgeHits?: Array<{ id: string; label: string; meaning: string }>;
   providers: {
     vision: string;
     interpretation: string;
@@ -89,6 +119,7 @@ export interface SavedScanRecord {
 export interface UserPreferences {
   displayName: string;
   language: LanguageCode;
+  preferredSpeaker: BulbulSpeaker;
   speechRate: number;
   autoSpeak: boolean;
   highContrast: boolean;
@@ -99,6 +130,8 @@ export interface UserPreferences {
 export interface BackendCapabilities {
   geminiVisionConfigured: boolean;
   sarvamConfigured: boolean;
+  supportedLanguages: LanguageCode[];
+  supportedSpeakers: BulbulSpeaker[];
   sarvamServices: {
     interpretation105b: boolean;
     ttsBulbul: boolean;
@@ -120,6 +153,9 @@ export interface VoiceCommandAction {
     | 'navigate_notice'
     | 'navigate_history'
     | 'navigate_settings'
+    | 'navigate_languages'
+    | 'navigate_dashboard'
+    | 'navigate_about'
     | 'unknown';
   language?: LanguageCode;
   confidenceLabel: string;
@@ -135,4 +171,18 @@ export interface VoiceChatMessage {
   language: LanguageCode;
   provider: string;
   timestampMs: number;
+}
+
+export interface LanguageTestResult {
+  languageCode: LanguageCode;
+  sampleSource: string;
+  translatedText: string;
+  translationProvider: string;
+  translationLatencyMs: number;
+  translationOk: boolean;
+  ttsProvider: string;
+  ttsLatencyMs: number;
+  ttsAudioBytes: number;
+  ttsOk: boolean;
+  error?: string;
 }

@@ -29,7 +29,7 @@ service cloud.firestore {
     }
 
     function isValidLanguage(lang) {
-      return lang in ['en-IN', 'hi-IN', 'te-IN'];
+      return lang in ['en-IN', 'hi-IN', 'te-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'bn-IN', 'mr-IN'];
     }
 
     function isValidStringList(items, maxCount) {
@@ -136,7 +136,7 @@ service cloud.firestore {
         && data.userId is string
         && data.userId == request.auth.uid
         && isValidId(data.userId)
-        && data.category in ['recognition', 'audio', 'accessibility', 'general']
+        && data.category in ['recognition', 'translation', 'pronunciation', 'unclear', 'audio', 'accessibility', 'general']
         && data.message is string
         && data.message.size() >= 5
         && data.message.size() <= 1000

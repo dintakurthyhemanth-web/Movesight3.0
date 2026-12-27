@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -23,7 +24,12 @@ import {
   getConfidenceLabel,
   getLanguageOption,
 } from '../utils/movesightLogic';
-import type { LanguageCode, ScanAnalysisResponse, SpeechPhase } from '../types/movesight';
+import type {
+  FeedbackCategory,
+  LanguageCode,
+  ScanAnalysisResponse,
+  SpeechPhase,
+} from '../types/movesight';
 
 interface ResultsViewProps {
   result: ScanAnalysisResponse | null;
@@ -45,6 +51,7 @@ interface ResultsViewProps {
   onScanAgain: () => void;
   onAskByVoice?: () => void;
   onSignInPrompt: () => void;
+  onQuickFeedback?: (category: FeedbackCategory, detail: string) => Promise<void>;
 }
 
 export function ResultsView({
@@ -67,7 +74,31 @@ export function ResultsView({
   onScanAgain,
   onAskByVoice,
   onSignInPrompt,
+  onQuickFeedback,
 }: ResultsViewProps) {
+  const [quickStatus, setQuickStatus] = useState<string | null>(null);
+  const [sendingFeedback, setSendingFeedback] = useState(false);
+
+  const handleReport = async (category: FeedbackCategory, label: string) => {
+    if (!result || !onQuickFeedback) return;
+    if (!isSignedIn) {
+      setQuickStatus('Please sign in via Scan History or Settings to submit feedback.');
+      return;
+    }
+    setSendingFeedback(true);
+    setQuickStatus(null);
+    try {
+      await onQuickFeedback(
+        category,
+        `[${label}] (${result.targetLanguage}) Sign: "${result.extraction.originalText.slice(0, 120)}"`
+      );
+      setQuickStatus(`Saved feedback: ${label}. Thank you!`);
+    } catch (err) {
+      setQuickStatus(err instanceof Error ? err.message : 'Could not save feedback right now.');
+    } finally {
+      setSendingFeedback(false);
+    }
+  };
   if (!result) {
     return (
       <section className="mx-auto max-w-xl py-12 text-center">
@@ -156,33 +187,30 @@ export function ResultsView({
               Spoken instruction ({langOption.label})
             </h2>
 
-            {/* Language segmented tabs */}
-            <div
-              role="group"
-              aria-label="Choose instruction language"
-              className="flex items-center gap-1 rounded-xl bg-[var(--ms-surface-muted)] p-1"
-            >
-              {SUPPORTED_LANGUAGES.map((opt) => (
-                <button
-                  key={opt.code}
-                  type="button"
-                  disabled={isTranslating}
-                  onClick={() => onTranslateTo(opt.code)}
-                  className={`min-h-[40px] rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    result.targetLanguage === opt.code
-                      ? 'bg-[var(--ms-surface)] text-[var(--ms-accent)] shadow-sm'
-                      : 'text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
-                  }`}
-                >
-                  {opt.nativeLabel}
-                </button>
-              ))}
+            {/* 8-language selector */}
+            <div className="flex items-center gap-2">
+              <label htmlFor="result-language-select" className="text-xs font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
+                Language
+              </label>
+              <select
+                id="result-language-select"
+                value={result.targetLanguage}
+                disabled={isTranslating}
+                onChange={(e) => onTranslateTo(e.target.value as LanguageCode)}
+                className={`min-h-[40px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-3 py-1.5 text-sm font-semibold text-[var(--ms-ink)] ${langOption.fontClass}`}
+              >
+                {SUPPORTED_LANGUAGES.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label} ({opt.nativeLabel})
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
           <div
             aria-live="polite"
-            className="min-h-[96px] rounded-xl bg-[var(--ms-canvas)] p-5 text-lg leading-relaxed font-medium text-[var(--ms-ink)] sm:text-xl"
+            className={`min-h-[96px] rounded-xl bg-[var(--ms-canvas)] p-5 text-lg leading-relaxed font-medium text-[var(--ms-ink)] sm:text-xl ${langOption.fontClass}`}
           >
             {isTranslating ? (
               <span className="inline-flex items-center gap-2 text-[var(--ms-ink-muted)]">
@@ -301,6 +329,38 @@ export function ResultsView({
               </button>
             )}
           </div>
+
+          {/* Inline Quick Feedback */}
+          {onQuickFeedback && (
+            <div className="space-y-2 border-t border-[var(--ms-border)] pt-4">
+              <p className="text-xs font-semibold text-[var(--ms-ink-muted)]">
+                Report an issue with this result
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { category: 'recognition' as FeedbackCategory, label: 'Wrong recognition' },
+                  { category: 'translation' as FeedbackCategory, label: 'Wrong translation' },
+                  { category: 'pronunciation' as FeedbackCategory, label: 'Wrong pronunciation' },
+                  { category: 'unclear' as FeedbackCategory, label: 'Unclear instruction' },
+                ].map((item) => (
+                  <button
+                    key={item.category}
+                    type="button"
+                    disabled={sendingFeedback}
+                    onClick={() => handleReport(item.category, item.label)}
+                    className="rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] disabled:opacity-60"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              {quickStatus && (
+                <p aria-live="polite" className="text-xs font-medium text-[var(--ms-accent)]">
+                  {quickStatus}
+                </p>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Original Recognised Text & Photo Evidence */}
@@ -377,6 +437,25 @@ export function ResultsView({
                 <p className="mt-1 leading-relaxed text-[var(--ms-ink)]">
                   {result.instructionEn}
                 </p>
+              </div>
+            )}
+
+            {result.knowledgeHits && result.knowledgeHits.length > 0 && (
+              <div className="border-t border-[var(--ms-border)] pt-3">
+                <h3 className="text-xs font-semibold text-[var(--ms-accent)]">
+                  Verified transit term guidance
+                </h3>
+                <ul className="mt-1.5 space-y-1.5">
+                  {result.knowledgeHits.map((hit) => (
+                    <li
+                      key={hit.id}
+                      className="rounded-lg bg-[var(--ms-canvas)] px-3 py-2 text-xs text-[var(--ms-ink-muted)]"
+                    >
+                      <span className="font-semibold text-[var(--ms-ink)]">{hit.label}: </span>
+                      {hit.meaning}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

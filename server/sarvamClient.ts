@@ -1,5 +1,5 @@
-import { clampSpeechRate, getLanguageOption } from '../src/utils/movesightLogic.ts';
-import type { ExtractionResult, LanguageCode } from '../src/types/movesight.ts';
+import { clampSpeechRate, getLanguageOption, isSupportedSpeaker } from '../src/utils/movesightLogic.ts';
+import type { BulbulSpeaker, ExtractionResult, LanguageCode } from '../src/types/movesight.ts';
 
 const SARVAM_BASE_URL = 'https://api.sarvam.ai';
 const DEFAULT_TIMEOUT_MS = 18000;
@@ -29,7 +29,8 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = DEFA
 
 export async function sarvamInterpretExtraction(
   extraction: ExtractionResult,
-  detailed = false
+  detailed = false,
+  knowledgeContext?: string
 ): Promise<string> {
   const key = getSarvamKey();
   const systemPrompt = detailed
@@ -37,12 +38,14 @@ export async function sarvamInterpretExtraction(
         'You are MoveSight, an accessibility assistant for blind and visually impaired commuters.',
         'Explain the already-extracted sign details clearly in 3 to 4 short sentences.',
         'NEVER invent text, numbers, directions, or hazards not present in the extracted data.',
+        'If verified transit symbol context is provided, use it only to clarify standard symbol meanings without adding fake directions or platform numbers.',
         'If any detail is missing or uncertain, say so plainly.',
         'Remind the commuter to verify directions using station announcements, tactile paving, or staff.',
       ].join(' ')
     : [
         'You are MoveSight, an accessibility assistant for blind and visually impaired commuters.',
         'Turn the already-extracted sign text, arrows, and symbols into 2 short, clear spoken sentences.',
+        'Preserve exact station names, train numbers, gate letters, and platform numbers.',
         'NEVER invent missing words, platform numbers, or directions.',
         'Do not use markdown, bullets, or filler phrases.',
         'End with a brief reminder to verify using announcements or staff assistance when directional.',
@@ -56,6 +59,7 @@ export async function sarvamInterpretExtraction(
     arrows: extraction.arrows,
     symbols: extraction.symbols,
     qualityNote: extraction.blurOrQualityIssue,
+    verifiedKnowledgeReference: knowledgeContext?.trim() || undefined,
   });
 
   const res = await fetchWithTimeout(`${SARVAM_BASE_URL}/v1/chat/completions`, {
@@ -96,6 +100,7 @@ export async function sarvamVoiceChat(params: {
   question: string;
   targetLanguage: LanguageCode;
   activeContext?: string;
+  knowledgeContext?: string;
 }): Promise<string> {
   const key = getSarvamKey();
   const langLabel = getLanguageOption(params.targetLanguage).label;
@@ -103,16 +108,26 @@ export async function sarvamVoiceChat(params: {
     'You are MoveSight, a calm, friendly voice accessibility assistant for blind and visually impaired transit commuters.',
     'Answer the commuter in 2 short, clear spoken sentences without markdown, bullets, emojis, or symbols.',
     'If active sign or station notice context is provided, answer strictly from that context.',
+    'Preserve exact station names, platform numbers, gate letters, and train numbers.',
     'NEVER invent platform numbers, arrows, train times, exits, or hazards that are not present in the context.',
+    'If asked about a general railway/metro symbol or sign, use the verified knowledge reference when provided.',
     'Always keep safety in mind: remind users briefly to confirm with station announcements or staff when asking about physical navigation.',
     params.targetLanguage === 'en-IN'
       ? 'Respond in clear Indian English.'
       : `Respond in clear English first so it can be translated accurately into ${langLabel}.`,
   ].join(' ');
 
-  const userMessage = params.activeContext?.trim()
-    ? `Active station context:\n${params.activeContext.trim().slice(0, 1500)}\n\nCommuter question: ${params.question.trim().slice(0, 400)}`
-    : `No sign or notice has been scanned yet.\n\nCommuter question: ${params.question.trim().slice(0, 400)}`;
+  const sections: string[] = [];
+  if (params.activeContext?.trim()) {
+    sections.push(`Active station context:\n${params.activeContext.trim().slice(0, 1500)}`);
+  } else {
+    sections.push('No sign or notice has been scanned yet.');
+  }
+  if (params.knowledgeContext?.trim()) {
+    sections.push(`Verified transit terminology reference:\n${params.knowledgeContext.trim().slice(0, 900)}`);
+  }
+  sections.push(`Commuter question: ${params.question.trim().slice(0, 400)}`);
+  const userMessage = sections.join('\n\n');
 
   const res = await fetchWithTimeout(`${SARVAM_BASE_URL}/v1/chat/completions`, {
     method: 'POST',
@@ -151,9 +166,10 @@ export async function sarvamVoiceChat(params: {
 export async function sarvamTranslateText(
   text: string,
   targetLanguage: LanguageCode,
-  sourceLanguage: LanguageCode = 'en-IN'
+  sourceLanguage: LanguageCode | 'auto' = 'en-IN',
+  mode: 'formal' | 'modern-colloquial' | 'classic-colloquial' | 'code-mixed' = 'formal'
 ): Promise<string> {
-  if (targetLanguage === sourceLanguage || !text.trim()) {
+  if ((sourceLanguage !== 'auto' && targetLanguage === sourceLanguage) || !text.trim()) {
     return text.trim();
   }
   const key = getSarvamKey();
@@ -170,7 +186,7 @@ export async function sarvamTranslateText(
       source_language_code: sourceLanguage,
       target_language_code: targetLanguage,
       model: 'mayura:v1',
-      mode: 'formal',
+      mode,
     }),
   });
 
@@ -189,10 +205,13 @@ export async function sarvamTranslateText(
 export async function sarvamTextToSpeech(
   text: string,
   languageCode: LanguageCode,
-  speechRate = 1.0
+  speechRate = 1.0,
+  speakerOverride?: BulbulSpeaker
 ): Promise<{ audioBase64: string; mimeType: string; requestId?: string; speaker: string }> {
   const key = getSarvamKey();
   const langOption = getLanguageOption(languageCode);
+  const chosenSpeaker: BulbulSpeaker =
+    speakerOverride && isSupportedSpeaker(speakerOverride) ? speakerOverride : langOption.bulbulSpeaker;
   const cleanText = text.trim().slice(0, 2400);
   if (!cleanText) {
     throw new Error('No text provided for speech synthesis.');
@@ -208,7 +227,7 @@ export async function sarvamTextToSpeech(
       text: cleanText,
       target_language_code: langOption.code,
       model: 'bulbul:v3',
-      speaker: langOption.bulbulSpeaker,
+      speaker: chosenSpeaker,
       pace: clampSpeechRate(speechRate),
       speech_sample_rate: 24000,
     }),
@@ -228,7 +247,7 @@ export async function sarvamTextToSpeech(
     audioBase64,
     mimeType: 'audio/wav',
     requestId: data.request_id,
-    speaker: langOption.bulbulSpeaker,
+    speaker: chosenSpeaker,
   };
 }
 

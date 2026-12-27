@@ -23,12 +23,15 @@ import {
   sarvamVoiceChat,
 } from './server/sarvamClient.ts';
 import {
+  ALL_LANGUAGE_CODES,
+  BULBUL_SPEAKERS,
   buildSafetyNote,
   clampSpeechRate,
   shouldRejectAsUnclear,
   validateUploadMetadata,
 } from './src/utils/movesightLogic.ts';
-import type { ExtractionResult, LanguageCode } from './src/types/movesight.ts';
+import { formatKnowledgeContext, retrieveTransitKnowledge } from './src/data/transitKnowledge.ts';
+import type { BulbulSpeaker, ExtractionResult, LanguageCode } from './src/types/movesight.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,7 +43,20 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const ALLOWED_NOTICE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const ALLOWED_AUDIO_PREFIXES = ['audio/webm', 'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/x-wav'];
 
-const languageEnum = z.enum(['en-IN', 'hi-IN', 'te-IN']);
+const languageEnum = z.enum([
+  'en-IN',
+  'te-IN',
+  'hi-IN',
+  'ta-IN',
+  'kn-IN',
+  'ml-IN',
+  'bn-IN',
+  'mr-IN',
+]);
+
+const speakerEnum = z.enum(['ishita', 'priya', 'shubh', 'ritu', 'simran', 'kavya', 'roopa']);
+
+const translateModeEnum = z.enum(['formal', 'modern-colloquial', 'classic-colloquial', 'code-mixed']);
 
 const scanRequestSchema = z.object({
   imageBase64: z.string().min(40).max(12_000_000),
@@ -66,13 +82,20 @@ const explainRequestSchema = z.object({
 const translateRequestSchema = z.object({
   text: z.string().min(1).max(2000),
   targetLanguage: languageEnum,
-  sourceLanguage: languageEnum.default('en-IN'),
+  sourceLanguage: z.union([languageEnum, z.literal('auto')]).default('en-IN'),
+  mode: translateModeEnum.default('formal'),
 });
 
 const ttsRequestSchema = z.object({
   text: z.string().min(1).max(2400),
   languageCode: languageEnum.default('en-IN'),
   speechRate: z.number().min(0.7).max(1.5).default(1.0),
+  speaker: speakerEnum.optional(),
+});
+
+const languageTestSchema = z.object({
+  languageCode: languageEnum,
+  speaker: speakerEnum.optional(),
 });
 
 const voiceConverseSchema = z.object({
@@ -105,6 +128,7 @@ async function resolveInterpretationAndTranslation(params: {
   detailed?: boolean;
   precomputedGuidanceEn?: string;
   precomputedGuidanceTranslated?: string;
+  knowledgeContext?: string;
 }): Promise<{
   instructionEn: string;
   instructionTranslated: string;
@@ -118,7 +142,11 @@ async function resolveInterpretationAndTranslation(params: {
 
   if (isSarvamConfigured()) {
     try {
-      instructionEn = await sarvamInterpretExtraction(params.extraction, params.detailed);
+      instructionEn = await sarvamInterpretExtraction(
+        params.extraction,
+        params.detailed,
+        params.knowledgeContext
+      );
       interpretationProvider = 'Sarvam 105B';
     } catch (err) {
       warnings.push(
@@ -192,6 +220,8 @@ async function createApp() {
     res.json({
       geminiVisionConfigured: isGeminiConfigured(),
       sarvamConfigured: sarvamReady,
+      supportedLanguages: ALL_LANGUAGE_CODES,
+      supportedSpeakers: BULBUL_SPEAKERS.map((s) => s.id),
       sarvamServices: {
         interpretation105b: sarvamReady,
         ttsBulbul: sarvamReady,
@@ -285,11 +315,20 @@ async function createApp() {
         return;
       }
 
+      const matchedKnowledge = retrieveTransitKnowledge({
+        text: [extraction.originalText, ...extraction.detectedLines].join(' '),
+        category: extraction.category,
+        symbols: extraction.symbols,
+        limit: 3,
+      });
+      const knowledgeContext = formatKnowledgeContext(matchedKnowledge);
+
       const result = await resolveInterpretationAndTranslation({
         extraction,
         targetLanguage: parsed.data.targetLanguage,
         precomputedGuidanceEn: guidanceEn,
         precomputedGuidanceTranslated: guidanceTranslated,
+        knowledgeContext,
       });
 
       res.json({
@@ -299,6 +338,11 @@ async function createApp() {
         targetLanguage: parsed.data.targetLanguage,
         safetyNote: buildSafetyNote(extraction.category, extraction.confidence),
         isUnclear: false,
+        knowledgeHits: matchedKnowledge.map((k) => ({
+          id: k.id,
+          label: k.label,
+          meaning: k.meaning,
+        })),
         providers: {
           vision: extraction.visionProvider,
           interpretation: result.interpretationProvider,
@@ -326,15 +370,27 @@ async function createApp() {
     }
 
     try {
+      const matchedKnowledge = retrieveTransitKnowledge({
+        text: [parsed.data.extraction.originalText, ...parsed.data.extraction.detectedLines].join(' '),
+        category: parsed.data.extraction.category,
+        symbols: parsed.data.extraction.symbols,
+        limit: 3,
+      });
       const result = await resolveInterpretationAndTranslation({
         extraction: parsed.data.extraction,
         targetLanguage: parsed.data.targetLanguage,
         detailed: true,
+        knowledgeContext: formatKnowledgeContext(matchedKnowledge),
       });
       res.json({
         instructionEn: result.instructionEn,
         instructionTranslated: result.instructionTranslated,
         targetLanguage: parsed.data.targetLanguage,
+        knowledgeHits: matchedKnowledge.map((k) => ({
+          id: k.id,
+          label: k.label,
+          meaning: k.meaning,
+        })),
         providers: {
           interpretation: result.interpretationProvider,
           translation: result.translationProvider,
@@ -370,7 +426,8 @@ async function createApp() {
         const translatedText = await sarvamTranslateText(
           parsed.data.text,
           parsed.data.targetLanguage,
-          parsed.data.sourceLanguage
+          parsed.data.sourceLanguage,
+          parsed.data.mode
         );
         res.json({
           translatedText,
@@ -420,12 +477,14 @@ async function createApp() {
       const audio = await sarvamTextToSpeech(
         parsed.data.text,
         parsed.data.languageCode,
-        clampSpeechRate(parsed.data.speechRate)
+        clampSpeechRate(parsed.data.speechRate),
+        parsed.data.speaker as BulbulSpeaker | undefined
       );
       res.json({
         audioBase64: audio.audioBase64,
         mimeType: audio.mimeType,
         provider: `Sarvam Bulbul v3 (${audio.speaker})`,
+        speaker: audio.speaker,
         requestId: audio.requestId,
       });
     } catch (err) {
@@ -435,6 +494,80 @@ async function createApp() {
         code: 'SARVAM_TTS_ERROR',
       });
     }
+  });
+
+  // Live language verification runner (real Sarvam Mayura v1 + Bulbul v3 calls, never mocked)
+  app.post('/api/language/test', async (req, res) => {
+    const parsed = languageTestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid language test request.' });
+      return;
+    }
+    const targetLanguage = parsed.data.languageCode as LanguageCode;
+    const sampleSource = 'Platform 3 is to your right. Please confirm with station staff.';
+
+    if (!isSarvamConfigured()) {
+      res.status(503).json({
+        error: 'SARVAM_API_KEY is not configured on the server. Live language tests require Sarvam API access.',
+      });
+      return;
+    }
+
+    let translatedText = sampleSource;
+    let translationProvider = 'Native English';
+    let translationLatencyMs = 0;
+    let translationOk = targetLanguage === 'en-IN';
+    let ttsProvider = 'Not run';
+    let ttsLatencyMs = 0;
+    let ttsAudioBytes = 0;
+    let ttsOk = false;
+    const errors: string[] = [];
+
+    if (targetLanguage !== 'en-IN') {
+      const tStart = Date.now();
+      try {
+        translatedText = await sarvamTranslateText(sampleSource, targetLanguage, 'en-IN', 'formal');
+        translationLatencyMs = Date.now() - tStart;
+        translationProvider = 'Sarvam Mayura v1';
+        translationOk = true;
+      } catch (err) {
+        translationLatencyMs = Date.now() - tStart;
+        translationProvider = 'Sarvam Mayura v1 (failed)';
+        errors.push(err instanceof Error ? err.message : 'Translation failed.');
+      }
+    }
+
+    const sStart = Date.now();
+    try {
+      const audio = await sarvamTextToSpeech(
+        translatedText,
+        targetLanguage,
+        1.0,
+        parsed.data.speaker as BulbulSpeaker | undefined
+      );
+      ttsLatencyMs = Date.now() - sStart;
+      ttsProvider = `Sarvam Bulbul v3 (${audio.speaker})`;
+      ttsAudioBytes = Math.floor((audio.audioBase64.length * 3) / 4);
+      ttsOk = ttsAudioBytes > 500;
+    } catch (err) {
+      ttsLatencyMs = Date.now() - sStart;
+      ttsProvider = 'Sarvam Bulbul v3 (failed)';
+      errors.push(err instanceof Error ? err.message : 'Speech synthesis failed.');
+    }
+
+    res.json({
+      languageCode: targetLanguage,
+      sampleSource,
+      translatedText,
+      translationProvider,
+      translationLatencyMs,
+      translationOk,
+      ttsProvider,
+      ttsLatencyMs,
+      ttsAudioBytes,
+      ttsOk,
+      error: errors.length > 0 ? errors.join(' | ') : undefined,
+    });
   });
 
   app.post('/api/voice/transcribe', audioUpload.single('audio'), async (req, res) => {
@@ -499,10 +632,15 @@ async function createApp() {
     }
 
     try {
+      const matchedKnowledge = retrieveTransitKnowledge({
+        text: [parsed.data.question, parsed.data.activeContext ?? ''].join(' '),
+        limit: 2,
+      });
       const replyEn = await sarvamVoiceChat({
         question: parsed.data.question,
         targetLanguage: parsed.data.targetLanguage,
         activeContext: parsed.data.activeContext,
+        knowledgeContext: formatKnowledgeContext(matchedKnowledge),
       });
 
       let replyTranslated = replyEn;

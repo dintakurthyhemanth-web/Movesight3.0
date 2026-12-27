@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { CheckCircle2, LogIn, LogOut, MessageSquare, Volume2 } from 'lucide-react';
 import { VoiceWaveform } from './VoiceWaveform';
-import { SUPPORTED_LANGUAGES } from '../utils/movesightLogic';
-import type { BackendCapabilities, LanguageCode, SpeechPhase, UserPreferences } from '../types/movesight';
+import { BULBUL_SPEAKERS, SUPPORTED_LANGUAGES } from '../utils/movesightLogic';
+import type {
+  BackendCapabilities,
+  BulbulSpeaker,
+  FeedbackCategory,
+  LanguageCode,
+  SpeechPhase,
+  UserPreferences,
+} from '../types/movesight';
 
 interface SettingsViewProps {
   preferences: UserPreferences;
@@ -13,7 +20,7 @@ interface SettingsViewProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onTestVoice: () => void;
-  onSubmitFeedback: (category: 'recognition' | 'audio' | 'accessibility' | 'general', message: string) => Promise<void>;
+  onSubmitFeedback: (category: FeedbackCategory, message: string) => Promise<void>;
 }
 
 export function SettingsView({
@@ -27,7 +34,7 @@ export function SettingsView({
   onTestVoice,
   onSubmitFeedback,
 }: SettingsViewProps) {
-  const [feedbackCategory, setFeedbackCategory] = useState<'recognition' | 'audio' | 'accessibility' | 'general'>('accessibility');
+  const [feedbackCategory, setFeedbackCategory] = useState<FeedbackCategory>('accessibility');
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSent, setFeedbackSent] = useState(false);
@@ -81,6 +88,26 @@ export function SettingsView({
               {SUPPORTED_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
                   {opt.label} ({opt.nativeLabel})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="pref-speaker" className="block text-sm font-semibold text-[var(--ms-ink)]">
+              Sarvam Bulbul v3 voice speaker
+            </label>
+            <select
+              id="pref-speaker"
+              value={preferences.preferredSpeaker}
+              onChange={(e) =>
+                onUpdatePreferences({ preferredSpeaker: e.target.value as BulbulSpeaker })
+              }
+              className="min-h-[48px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2.5 text-base font-medium text-[var(--ms-ink)]"
+            >
+              {BULBUL_SPEAKERS.map((spk) => (
+                <option key={spk.id} value={spk.id}>
+                  {spk.label} — {spk.style}
                 </option>
               ))}
             </select>
@@ -286,12 +313,15 @@ export function SettingsView({
             <select
               id="feedback-category"
               value={feedbackCategory}
-              onChange={(e) => setFeedbackCategory(e.target.value as typeof feedbackCategory)}
+              onChange={(e) => setFeedbackCategory(e.target.value as FeedbackCategory)}
               className="min-h-[44px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-2 text-sm font-medium text-[var(--ms-ink)]"
             >
               <option value="accessibility">Accessibility &amp; screen reader</option>
-              <option value="recognition">Sign recognition accuracy</option>
-              <option value="audio">Audio &amp; language quality</option>
+              <option value="recognition">Wrong recognition / OCR accuracy</option>
+              <option value="translation">Wrong translation</option>
+              <option value="pronunciation">Wrong pronunciation</option>
+              <option value="unclear">Unclear instruction</option>
+              <option value="audio">Audio &amp; voice quality</option>
               <option value="general">General suggestion</option>
             </select>
           </div>

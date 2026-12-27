@@ -1,5 +1,5 @@
 import { clampSpeechRate, getLanguageOption } from '../utils/movesightLogic';
-import type { LanguageCode, SpeechPhase } from '../types/movesight';
+import type { BulbulSpeaker, LanguageCode, SpeechPhase } from '../types/movesight';
 
 export interface SpeakOutcome {
   provider: string;
@@ -165,6 +165,7 @@ class MoveSightSpeechController {
     languageCode: LanguageCode;
     speechRate: number;
     preferSarvam: boolean;
+    speaker?: BulbulSpeaker;
   }): Promise<SpeakOutcome> {
     const cleanText = params.text.trim();
     if (!cleanText) {
@@ -187,6 +188,7 @@ class MoveSightSpeechController {
             text: cleanText,
             languageCode: params.languageCode,
             speechRate: rate,
+            ...(params.speaker ? { speaker: params.speaker } : {}),
           }),
           signal: controller.signal,
         });

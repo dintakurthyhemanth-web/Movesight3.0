@@ -44,7 +44,7 @@ const SAMPLE_PROMPTS: Record<LanguageCode, string[]> = {
   'en-IN': [
     'What does this sign tell me to do?',
     'What safety tips should I keep in mind at the station?',
-    'How do I scan a railway notice board?',
+    'What does the yellow tactile strip mean?',
   ],
   'hi-IN': [
     'यह साइन मुझे क्या करने के लिए कह रहा है?',
@@ -55,6 +55,31 @@ const SAMPLE_PROMPTS: Record<LanguageCode, string[]> = {
     'ఈ బోర్డు నాకు ఏమి చేయమని చెబుతోంది?',
     'స్టేషన్‌లో ఏ భద్రతా జాగ్రత్తలు తీసుకోవాలి?',
     'రైల్వే నోటీసు బోర్డును ఎలా స్కాన్ చేయాలి?',
+  ],
+  'ta-IN': [
+    'இந்தப் பலகை எனக்கு என்ன செய்யச் சொல்கிறது?',
+    'ரயில் நிலையத்தில் என்ன பாதுகாப்பு குறிப்புகளைப் பின்பற்ற வேண்டும்?',
+    'அறிவிப்புப் பலகையை எவ்வாறு ஸ்கேன் செய்வது?',
+  ],
+  'kn-IN': [
+    'ಈ ಫಲಕ ನನಗೆ ಏನು ಮಾಡಲು ಹೇಳುತ್ತಿದೆ?',
+    'ನಿಲ್ದಾಣದಲ್ಲಿ ಯಾವ ಸುರಕ್ಷತಾ ಕ್ರಮಗಳನ್ನು ಪಾಲಿಸಬೇಕು?',
+    'ರೈಲ್ವೆ ಸೂಚನಾ ಫಲಕವನ್ನು ಹೇಗೆ ಸ್ಕ್ಯಾನ್ ಮಾಡುವುದು?',
+  ],
+  'ml-IN': [
+    'ഈ ബോർഡ് എന്നോട് എന്ത് ചെയ്യാനാണ് പറയുന്നത്?',
+    'സ്റ്റേഷനിൽ എന്ത് സുരക്ഷാ നിർദ്ദേശങ്ങൾ പാലിക്കണം?',
+    'നോട്ടീസ് ബോർഡ് എങ്ങനെ സ്കാൻ ചെയ്യാം?',
+  ],
+  'bn-IN': [
+    'এই সাইনবোর্ডটি আমাকে কী করতে বলছে?',
+    'স্টেশনে কী কী নিরাপত্তা সতর্কতা মেনে চলা উচিত?',
+    'রেলওয়ের নোটিশ বোর্ড কীভাবে স্ক্যান করব?',
+  ],
+  'mr-IN': [
+    'हा फलक मला काय करायला सांगत आहे?',
+    'स्टेशनवर कोणत्या सुरक्षा सूचना पाळाव्यात?',
+    'सूचना फलक कसा स्कॅन करावा?',
   ],
 };
 
@@ -336,7 +361,7 @@ export function VoiceAssistantView({
     {
       id: 'language',
       label: 'Change language',
-      description: 'Cycle English, Hindi, and Telugu',
+      description: 'Cycle through 8 Indian languages',
       icon: Globe,
       action: { intent: 'change_language', confidenceLabel: 'Change language', transcript: 'Change language' },
     },
@@ -381,29 +406,26 @@ export function VoiceAssistantView({
             Interactive Voice Studio
           </h1>
           <p className="mt-1.5 max-w-[62ch] text-base text-[var(--ms-ink-muted)]">
-            Speak commands like &ldquo;Repeat&rdquo; or ask natural questions in English, Hindi, or Telugu using Sarvam Saaras v4, Sarvam 105B, and Bulbul v3.
+            Speak commands like &ldquo;Repeat&rdquo; or ask natural questions across 8 Indian languages using Sarvam Saaras v4, Sarvam 105B, and Bulbul v3.
           </p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Choose voice assistant language"
-          className="inline-flex items-center gap-1 self-start rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] p-1 sm:self-auto"
-        >
-          {SUPPORTED_LANGUAGES.map((opt) => (
-            <button
-              key={opt.code}
-              type="button"
-              onClick={() => onLanguageChange(opt.code)}
-              className={`min-h-[38px] rounded-lg px-3 py-1.5 text-sm font-semibold transition-all whitespace-nowrap ${
-                language === opt.code
-                  ? 'bg-[var(--ms-surface)] text-[var(--ms-accent)] shadow-sm'
-                  : 'text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
-              }`}
-            >
-              {opt.nativeLabel}
-            </button>
-          ))}
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <label htmlFor="voice-language-select" className="text-sm font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
+            Language
+          </label>
+          <select
+            id="voice-language-select"
+            value={language}
+            onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
+            className={`min-h-[42px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-3 py-1.5 text-sm font-semibold text-[var(--ms-ink)] ${getLanguageOption(language).fontClass}`}
+          >
+            {SUPPORTED_LANGUAGES.map((opt) => (
+              <option key={opt.code} value={opt.code}>
+                {opt.label} ({opt.nativeLabel})
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -588,7 +610,7 @@ export function VoiceAssistantView({
                     }`}
                   >
                     <div
-                      className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                      className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${getLanguageOption(msg.language).fontClass} ${
                         msg.role === 'user'
                           ? 'bg-[var(--ms-accent)] text-[var(--ms-accent-ink)]'
                           : 'border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-ink)]'

@@ -65,9 +65,24 @@ function normalizeConfidence(value: string | undefined): ConfidenceLevel {
 }
 
 function languageDisplayName(code: LanguageCode): string {
-  if (code === 'hi-IN') return 'Hindi (Devanagari script)';
-  if (code === 'te-IN') return 'Telugu (Telugu script)';
-  return 'English';
+  switch (code) {
+    case 'hi-IN':
+      return 'Hindi (Devanagari script)';
+    case 'te-IN':
+      return 'Telugu (Telugu script)';
+    case 'ta-IN':
+      return 'Tamil (Tamil script)';
+    case 'kn-IN':
+      return 'Kannada (Kannada script)';
+    case 'ml-IN':
+      return 'Malayalam (Malayalam script)';
+    case 'bn-IN':
+      return 'Bengali (Bengali script)';
+    case 'mr-IN':
+      return 'Marathi (Devanagari script)';
+    default:
+      return 'English';
+  }
 }
 
 export interface VisionExtractionWithOptionalGuidance {

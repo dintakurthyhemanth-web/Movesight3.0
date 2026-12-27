@@ -1,26 +1,43 @@
+import { useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
   Camera,
+  Download,
   FileText,
   Mic,
+  Play,
   ShieldAlert,
   Square,
   Upload,
   Volume2,
+  X,
 } from 'lucide-react';
 import { VoiceWaveform } from './VoiceWaveform';
 import { HERO_STATION_IMAGE, SAMPLE_SIGN_ASSETS, type SampleTransitAsset } from '../data/sampleAssets';
-import { SUPPORTED_LANGUAGES } from '../utils/movesightLogic';
+import {
+  SUPPORTED_LANGUAGES,
+  getLanguageOption,
+} from '../utils/movesightLogic';
 import type { AppSection, BackendCapabilities, LanguageCode, SpeechPhase } from '../types/movesight';
 
 const WELCOME_SCRIPTS: Record<LanguageCode, string> = {
   'en-IN':
     'Welcome to MoveSight. Point your camera at any station sign, platform number, or notice board, and I will read it aloud clearly. Please always confirm directions with station announcements or staff assistance.',
-  'hi-IN':
-    'मूवसाइट में आपका स्वागत है। किसी भी स्टेशन साइन, प्लेटफॉर्म नंबर या सूचना बोर्ड की फोटो लें, मैं उसे स्पष्ट आवाज़ में पढ़कर सुनाऊँगा। कृपया हमेशा स्टेशन घोषणाओं या कर्मचारियों से पुष्टि करें।',
   'te-IN':
     'మూవ్‌సైట్‌కు స్వాగతం. ఏదైనా స్టేషన్ బోర్డు, ప్లాట్‌ఫారమ్ నంబర్ లేదా నోటీసు ఫోటో తీయండి, నేను దాన్ని స్పష్టంగా చదివి వినిపిస్తాను. దయచేసి ఎల్లప్పుడూ స్టేషన్ ప్రకటనలు లేదా సిబ్బందితో నిర్ధారించుకోండి.',
+  'hi-IN':
+    'मूवसाइट में आपका स्वागत है। किसी भी स्टेशन साइन, प्लेटफॉर्म नंबर या सूचना बोर्ड की फोटो लें, मैं उसे स्पष्ट आवाज़ में पढ़कर सुनाऊँगा। कृपया हमेशा स्टेशन घोषणाओं या कर्मचारियों से पुष्टि करें।',
+  'ta-IN':
+    'மூவ்சைட்டிற்கு வரவேற்கிறோம். எந்தவொரு ரயில் நிலையப் பலகையையும் படம் எடுத்துத் தெளிவான குரலில் கேட்டுத் தெரிந்துகொள்ளுங்கள். எப்போதும் நிலைய அறிவிப்புகள் அல்லது ஊழியர்களுடன் உறுதிப்படுத்தவும்.',
+  'kn-IN':
+    'ಮೂವ್‌ಸೈಟ್‌ಗೆ ಸ್ವಾಗತ. ಯಾವುದೇ ರೈಲು ನಿಲ್ದಾಣದ ಫಲಕವನ್ನು ಫೋಟೋ ತೆಗೆದು ಸ್ಪಷ್ಟ ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ ತಿಳಿಯಿರಿ. ದಯವಿಟ್ಟು ನಿಲ್ದಾಣದ ಪ್ರಕಟಣೆಗಳು ಅಥವಾ ಸಿಬ್ಬಂದಿಯೊಂದಿಗೆ ದೃಢೀಕರಿಸಿ.',
+  'ml-IN':
+    'മൂവ്‌സൈറ്റിലേക്ക് സ്വാഗതം. സ്റ്റേഷൻ ബോർഡുകളുടെ ഫോട്ടോ എടുത്ത് വ്യക്തമായ ശബ്ദത്തിൽ കേട്ട് മനസ്സിലാക്കൂ. ദയവായി സ്റ്റേഷൻ അറിയിപ്പുകളോ ജീവനക്കാരോടോ ഉറപ്പാക്കുക.',
+  'bn-IN':
+    'মুভসাইটে স্বাগতম। যেকোনো স্টেশন সাইন বা নোটিশ বোর্ডের ছবি তুলুন, আমি স্পষ্ট কণ্ঠে পড়ে শোনাবো। অনুগ্রহ করে সর্বদা স্টেশন ঘোষণা বা কর্মীদের সাথে নিশ্চিত করুন।',
+  'mr-IN':
+    'मूव्हसाईटमध्ये आपले स्वागत आहे. कोणत्याही स्टेशनच्या पाटीचा फोटो काढा आणि स्पष्ट आवाजात ऐका. कृपया नेहमी स्टेशनच्या घोषणा किंवा कर्मचाऱ्यांकडून खात्री करून घ्या.',
 };
 
 interface HomeViewProps {
@@ -52,6 +69,7 @@ export function HomeView({
   capabilities,
   errorMessage,
 }: HomeViewProps) {
+  const [showDemoVideo, setShowDemoVideo] = useState(false);
   const isSpeakingNow = speechPhase === 'speaking' || speechPhase === 'synthesizing';
 
   const handleToggleWelcomeVoice = () => {
@@ -72,27 +90,31 @@ export function HomeView({
         <div className="ms-enter flex flex-col justify-center space-y-5 lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-[var(--ms-accent)]">
-              Accessible transit voice assistant
+              MoveSight 2.0 · Accessible transit voice assistant
             </p>
-            <div
-              role="group"
-              aria-label="Choose spoken language"
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] p-1"
-            >
-              {SUPPORTED_LANGUAGES.map((opt) => (
-                <button
-                  key={opt.code}
-                  type="button"
-                  onClick={() => onLanguageChange(opt.code)}
-                  className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition-all whitespace-nowrap ${
-                    language === opt.code
-                      ? 'bg-[var(--ms-surface)] text-[var(--ms-accent)] shadow-sm'
-                      : 'text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
-                  }`}
-                >
-                  {opt.nativeLabel}
-                </button>
-              ))}
+            <div className="inline-flex items-center gap-2">
+              <label htmlFor="home-language-select" className="sr-only">
+                Choose spoken language
+              </label>
+              <select
+                id="home-language-select"
+                value={language}
+                onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
+                className={`min-h-[38px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ms-ink)] ${getLanguageOption(language).fontClass}`}
+              >
+                {SUPPORTED_LANGUAGES.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label} ({opt.nativeLabel})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => onNavigate('languages')}
+                className="text-xs font-semibold text-[var(--ms-accent)] hover:underline whitespace-nowrap"
+              >
+                Test 8 voices
+              </button>
             </div>
           </div>
 
@@ -105,7 +127,7 @@ export function HomeView({
           <p className="max-w-[58ch] text-base leading-relaxed text-[var(--ms-ink-muted)] sm:text-lg">
             MoveSight helps blind and visually impaired commuters identify platform numbers, exit
             arrows, warning boards, and railway notices by turning clear photos into short spoken
-            instructions in English, Hindi, and Telugu.
+            instructions across 8 Indian languages.
           </p>
 
           <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
@@ -128,55 +150,71 @@ export function HomeView({
           </div>
 
           {/* Interactive Sarvam Voice Greeting Bar */}
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-3.5 shadow-xs transition-colors hover:border-[var(--ms-accent)]/60">
-            <button
-              type="button"
-              onClick={handleToggleWelcomeVoice}
-              className={`ms-btn-press inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 ${
-                isSpeakingNow
-                  ? 'bg-[var(--ms-danger-bg)] text-[var(--ms-danger-ink)]'
-                  : 'bg-[var(--ms-accent)]/12 text-[var(--ms-accent)] hover:bg-[var(--ms-accent)]/20'
-              }`}
-            >
-              {isSpeakingNow ? (
-                <>
-                  <Square className="h-4 w-4 fill-current" aria-hidden="true" />
-                  Stop Voice
-                </>
-              ) : (
-                <>
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
-                  Hear Sarvam Intro
-                </>
-              )}
-            </button>
+          <div className="space-y-3 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-3.5 shadow-xs transition-colors hover:border-[var(--ms-accent)]/60">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleToggleWelcomeVoice}
+                className={`ms-btn-press inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 ${
+                  isSpeakingNow
+                    ? 'bg-[var(--ms-danger-bg)] text-[var(--ms-danger-ink)]'
+                    : 'bg-[var(--ms-accent)]/12 text-[var(--ms-accent)] hover:bg-[var(--ms-accent)]/20'
+                }`}
+              >
+                {isSpeakingNow ? (
+                  <>
+                    <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+                    Stop Voice
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-4 w-4" aria-hidden="true" />
+                    Hear Sarvam Intro
+                  </>
+                )}
+              </button>
 
-            <VoiceWaveform
-              active={speechPhase === 'speaking'}
-              bars={14}
-              size="sm"
-              className="flex-1 min-w-[90px]"
-            />
+              <VoiceWaveform
+                active={speechPhase === 'speaking'}
+                bars={14}
+                size="sm"
+                className="flex-1 min-w-[90px]"
+              />
+            </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('voice')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[var(--ms-ink-muted)] hover:text-[var(--ms-accent)] whitespace-nowrap"
-            >
-              <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-              Ask by voice
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ms-border)]/70 pt-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onStopSpeech();
+                  setShowDemoVideo(true);
+                }}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] whitespace-nowrap shrink-0"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                Watch 15s Demo
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('voice')}
+                className="inline-flex min-h-[38px] items-center gap-1.5 px-1 text-xs font-semibold text-[var(--ms-accent)] hover:underline whitespace-nowrap"
+              >
+                <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                Ask by voice
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          <p className="text-xs text-[var(--ms-ink-muted)]">
+          <p className="pr-14 text-xs text-[var(--ms-ink-muted)] md:pr-0">
             {isSpeakingNow
               ? speechPhase === 'synthesizing'
                 ? 'Connecting to Sarvam Bulbul v3 speech...'
                 : `Speaking via ${speechProvider || 'Sarvam Bulbul v3'}`
               : capabilities?.sarvamConfigured
-              ? 'Vision OCR active · Sarvam 105B, Bulbul v3, Mayura v1 & Saaras v4 connected'
-              : 'Supports English, Hindi, and Telugu · Keyboard and screen-reader ready'}
+              ? 'Vision OCR active · Sarvam 105B, Bulbul v3, Mayura v1 & Saaras v4 connected · 8 Indian languages'
+              : 'Supports 8 Indian languages · Keyboard and screen-reader ready'}
           </p>
         </div>
 
@@ -365,7 +403,7 @@ export function HomeView({
             {
               num: '03',
               title: 'Speak with Sarvam',
-              body: 'Sarvam 105B, Mayura, and Bulbul v3 deliver natural audio in English, Hindi, or Telugu.',
+              body: 'Sarvam 105B, Mayura, and Bulbul v3 deliver natural audio across 8 Indian languages.',
             },
           ].map((step) => (
             <li
@@ -384,6 +422,42 @@ export function HomeView({
 
       {/* Secondary Tools Grid */}
       <section aria-labelledby="tools-heading" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => onNavigate('dashboard')}
+          className="ms-card-interactive group flex min-h-[104px] items-start gap-4 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5 text-left hover:border-[var(--ms-accent)]"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--ms-accent)]/10 text-[var(--ms-accent)] transition-transform group-hover:scale-105">
+            <Volume2 className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h3 className="text-lg font-semibold text-[var(--ms-ink)] group-hover:text-[var(--ms-accent)]">
+              Commuter Dashboard &amp; Symbol Explainer
+            </h3>
+            <p className="mt-1 text-sm text-[var(--ms-ink-muted)]">
+              Quick scan hub, accessibility toggles, recent scan replay, and verified railway &amp; metro symbol meanings.
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('languages')}
+          className="ms-card-interactive group flex min-h-[104px] items-start gap-4 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-5 text-left hover:border-[var(--ms-accent)]"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--ms-accent)]/10 text-[var(--ms-accent)] transition-transform group-hover:scale-105">
+            <Play className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h3 className="text-lg font-semibold text-[var(--ms-ink)] group-hover:text-[var(--ms-accent)]">
+              Language Centre (8 Indian Scripts)
+            </h3>
+            <p className="mt-1 text-sm text-[var(--ms-ink-muted)]">
+              Preview Bulbul v3 speakers and run live Mayura v1 + Bulbul v3 voice checks across English, Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, and Marathi.
+            </p>
+          </div>
+        </button>
+
         <button
           type="button"
           onClick={() => onNavigate('notice')}
@@ -420,6 +494,63 @@ export function HomeView({
           </div>
         </button>
       </section>
+
+      {/* 15-Second Walkthrough Video Modal (Sarvam Bulbul v3 Human Voiceover) */}
+      {showDemoVideo && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="demo-video-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          onClick={() => setShowDemoVideo(false)}
+        >
+          <div
+            className="ms-sheet-enter w-full max-w-4xl overflow-hidden rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4 border-b border-[var(--ms-border)] px-5 py-3.5">
+              <div>
+                <h2 id="demo-video-title" className="text-lg font-bold text-[var(--ms-ink)]">
+                  MoveSight 15-Second Walkthrough
+                </h2>
+                <p className="text-xs text-[var(--ms-ink-muted)]">
+                  Narrated with natural human voice via Sarvam Bulbul v3
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href="/src/assets/videos/movesight_demo_15s.mp4"
+                  download="movesight_demo_15s.mp4"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-3.5 text-xs font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download MP4
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoVideo(false)}
+                  aria-label="Close demo video"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--ms-ink-muted)] hover:bg-[var(--ms-surface-muted)] hover:text-[var(--ms-ink)]"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <div className="bg-slate-950">
+              <video
+                src="/src/assets/videos/movesight_demo_15s.mp4"
+                controls
+                autoPlay
+                playsInline
+                preload="metadata"
+                className="aspect-video w-full"
+              >
+                Your browser does not support embedded video playback.
+              </video>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
