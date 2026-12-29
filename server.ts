@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { z } from 'zod';
 import {
+  detectPathHazardsWithVision,
   extractSignWithVision,
   extractStationNoticeWithGemini,
   formatGeminiError,
@@ -33,6 +34,13 @@ import {
   validateImageBufferSignature,
   validateUploadMetadata,
 } from './src/utils/movesightLogic.ts';
+import {
+  LOCALIZED_PATH_ALERT_PROMPTS,
+  PATH_ALERT_CANE_SAFETY_RULE,
+  buildPathAlertSentenceEn,
+  formatLocalizedPathAlertSentence,
+  sanitizeAndPrioritizeHazards,
+} from './src/utils/pathAlertLogic.ts';
 import { formatKnowledgeContext, retrieveTransitKnowledge } from './src/data/transitKnowledge.ts';
 import type { BulbulSpeaker, ExtractionResult, LanguageCode } from './src/types/movesight.ts';
 
@@ -214,6 +222,7 @@ async function createApp() {
   app.use(express.json({ limit: '14mb' }));
 
   const scanLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 25, bucketName: 'scan' });
+  const pathAlertLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 60, bucketName: 'path alert' });
   const voiceLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 40, bucketName: 'voice' });
   const diagLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 20, bucketName: 'language test' });
 
@@ -225,6 +234,7 @@ async function createApp() {
   });
 
   app.use('/api/scan', (req, res, next) => scanLimiter.middleware(req, res, next));
+  app.use('/api/path-alert', (req, res, next) => pathAlertLimiter.middleware(req, res, next));
   app.use('/api/notice', (req, res, next) => scanLimiter.middleware(req, res, next));
   app.use('/api/tts', (req, res, next) => voiceLimiter.middleware(req, res, next));
   app.use('/api/translate', (req, res, next) => voiceLimiter.middleware(req, res, next));
@@ -374,6 +384,117 @@ async function createApp() {
     } catch (err) {
       const formatted = formatGeminiError(err, 'sign analysis');
       console.error(`[/api/scan/analyze] HTTP ${formatted.status}:`, err instanceof Error ? err.message : err);
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  // Path Alert mode: transient hazard frame analysis (never stores frames, prioritizes high-risk hazards)
+  app.post('/api/path-alert/analyze', async (req, res) => {
+    const startedAt = Date.now();
+    const parsed = scanRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid camera frame payload or language selection.' });
+      return;
+    }
+
+    if (!isGeminiConfigured()) {
+      res.status(503).json({
+        error: 'Vision service is not configured. Please check GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    try {
+      const cleanBase64 = sanitizeBase64(parsed.data.imageBase64);
+      const decodedBuffer = Buffer.from(cleanBase64, 'base64');
+      const metaCheck = validateUploadMetadata({
+        mimeType: parsed.data.mimeType,
+        sizeBytes: decodedBuffer.length,
+        maxBytes: MAX_IMAGE_BYTES,
+        allowedTypes: ALLOWED_IMAGE_TYPES,
+      });
+      if (!metaCheck.valid) {
+        res.status(400).json({ error: metaCheck.error });
+        return;
+      }
+      const sigCheck = validateImageBufferSignature(decodedBuffer, parsed.data.mimeType);
+      if (!sigCheck.valid) {
+        res.status(400).json({ error: sigCheck.error || 'Corrupted or invalid image frame.' });
+        return;
+      }
+
+      const raw = await detectPathHazardsWithVision(cleanBase64, parsed.data.mimeType);
+      const hazards = raw.imageTooUnclear ? [] : sanitizeAndPrioritizeHazards(raw.hazards);
+      const primaryHazard = hazards[0] ?? null;
+      const isUnclear = raw.imageTooUnclear || Boolean(primaryHazard && primaryHazard.confidence === 'low');
+
+      const alertSentenceEn = buildPathAlertSentenceEn({
+        primaryHazard,
+        unclear: isUnclear,
+      });
+
+      const warnings: string[] = [];
+      let alertSentenceTranslated = alertSentenceEn;
+      let translationProvider = 'Not needed';
+
+      if (alertSentenceEn && parsed.data.targetLanguage !== 'en-IN') {
+        const verifiedLocalized = formatLocalizedPathAlertSentence({
+          primaryHazard,
+          unclear: isUnclear,
+          language: parsed.data.targetLanguage,
+        });
+
+        if (verifiedLocalized) {
+          alertSentenceTranslated = verifiedLocalized;
+          translationProvider = isUnclear
+            ? 'Localized safety prompt'
+            : 'Verified localized safety template';
+        } else if (isSarvamConfigured()) {
+          try {
+            alertSentenceTranslated = await sarvamTranslateText(
+              alertSentenceEn,
+              parsed.data.targetLanguage,
+              'en-IN'
+            );
+            translationProvider = 'Sarvam Mayura v1';
+          } catch (err) {
+            warnings.push(
+              `Sarvam Mayura failed (${err instanceof Error ? err.message : 'network error'}). Used Gemini fallback.`
+            );
+          }
+        }
+
+        if (translationProvider === 'Not needed') {
+          alertSentenceTranslated = await translateTextWithGemini(
+            alertSentenceEn,
+            parsed.data.targetLanguage
+          );
+          translationProvider = isSarvamConfigured()
+            ? 'Gemini Flash Lite (Mayura fallback)'
+            : 'Gemini Flash Lite (set SARVAM_API_KEY for Mayura)';
+        }
+      }
+
+      res.json({
+        hazards,
+        primaryHazard,
+        unclear: isUnclear,
+        unclearReason: raw.unclearReason || undefined,
+        alertSentenceEn,
+        alertSentenceTranslated,
+        targetLanguage: parsed.data.targetLanguage,
+        safetyReminder: PATH_ALERT_CANE_SAFETY_RULE,
+        shouldSpeak: Boolean(alertSentenceEn),
+        latencyMs: Date.now() - startedAt,
+        providers: {
+          vision: raw.visionProvider,
+          translation: translationProvider,
+        },
+        warnings,
+      });
+    } catch (err) {
+      const formatted = formatGeminiError(err, 'path hazard analysis');
+      console.error(`[/api/path-alert/analyze] HTTP ${formatted.status}:`, err instanceof Error ? err.message : err);
       res.status(formatted.status).json({ error: formatted.message });
     }
   });

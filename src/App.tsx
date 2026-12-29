@@ -63,6 +63,7 @@ import {
   sanitizeStringList,
   truncateForFirestore,
 } from './utils/movesightLogic';
+import { applyDocumentLanguageAndFont } from './utils/fontLoader';
 import type {
   AppSection,
   BackendCapabilities,
@@ -178,10 +179,11 @@ export function App() {
     setTimeout(() => setAnnouncerText(message), 40);
   }, []);
 
-  // Apply high-contrast boost, large text scale, and global animation pause to <html>
+  // Apply high-contrast boost, large text scale, script font/lang/dir, and preference storage
   useEffect(() => {
     document.documentElement.classList.toggle('dark', preferences.highContrast);
     document.documentElement.classList.toggle('ms-large-text', preferences.largeText);
+    applyDocumentLanguageAndFont(preferences.language);
     try {
       localStorage.setItem(LOCAL_PREFS_KEY, JSON.stringify(preferences));
     } catch {
@@ -929,7 +931,7 @@ export function App() {
 
         {/* Strict 3-zone Desktop Top Bar / Compact Mobile Top Bar */}
         <header className="sticky top-0 z-30 border-b border-[#8A6420]/25 bg-[#FBF7F0]/94 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:h-16 sm:px-6">
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:h-16 sm:gap-5 sm:px-6">
             {/* Zone 1: Single-line Wordmark in Marcellus */}
             <button
               type="button"
@@ -940,14 +942,14 @@ export function App() {
             </button>
 
             {/* Zone 2: 5 concise single-line text nav links */}
-            <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
+            <nav aria-label="Primary navigation" className="hidden items-center md:flex md:gap-4 lg:gap-7">
               {navLinks.map((link) => (
                 <button
                   key={link.id}
                   type="button"
                   onClick={() => navigate(link.id)}
                   aria-current={activeSection === link.id ? 'page' : undefined}
-                  className={`min-h-[48px] border-b-2 text-[1rem] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[48px] border-b-2 text-[0.9375rem] lg:text-[1rem] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     activeSection === link.id
                       ? 'border-[#8A6420] text-[var(--ms-accent)]'
                       : 'border-transparent text-[var(--ms-ink-muted)] hover:border-[#8A6420]/40 hover:text-[var(--ms-ink)]'
@@ -963,7 +965,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => navigate('upload')}
-                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[var(--ms-accent)] px-5 py-2 text-[1rem] font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] whitespace-nowrap shrink-0"
+                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-[1rem] font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] sm:px-5 whitespace-nowrap shrink-0"
               >
                 Upload
               </button>
@@ -977,9 +979,9 @@ export function App() {
           tabIndex={-1}
           className="relative z-10 mx-auto max-w-6xl px-4 pt-3 pb-32 sm:px-6 sm:pt-5 md:pb-24 focus:outline-none"
         >
-          {/* Global Accessibility Bar (visible on every screen, non-sticky) */}
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[#8A6420]/25 bg-[var(--ms-surface)] px-4 py-1.5 text-[1rem] text-[var(--ms-ink-muted)] shadow-[var(--ms-shadow-card)] sm:mb-5 sm:px-5 sm:py-2">
-            <span className="font-normal">
+          {/* Quiet Editorial Accessibility Strip (non-sticky, slim hairline footerless bar) */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#8A6420]/20 pb-2.5 text-[1rem] text-[var(--ms-ink-muted)] sm:mb-5 sm:gap-3">
+            <span className="min-w-0 font-normal">
               <span className="hidden sm:inline">Turning signs into sound · </span>
               <span className="font-semibold text-[var(--ms-accent)]">
                 <span className="sm:hidden">8 languages</span>
@@ -996,14 +998,14 @@ export function App() {
                 });
               }}
               aria-pressed={animationsPaused}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[var(--ms-canvas)] px-3.5 py-2 text-[1rem] font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#8A6420]/30 bg-white/90 px-3 py-2 text-[0.9375rem] font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] sm:px-3.5 sm:text-[1rem] shrink-0"
             >
               {animationsPaused ? (
-                <Play className="h-4 w-4 fill-current text-[var(--ms-accent)]" aria-hidden="true" />
+                <Play className="h-4 w-4 shrink-0 fill-current text-[var(--ms-accent)]" aria-hidden="true" />
               ) : (
-                <Pause className="h-4 w-4 fill-current text-[#8A6420]" aria-hidden="true" />
+                <Pause className="h-4 w-4 shrink-0 fill-current text-[#8A6420]" aria-hidden="true" />
               )}
-              {animationsPaused ? 'Resume animations' : 'Pause animations'}
+              <span>{animationsPaused ? 'Resume animations' : 'Pause animations'}</span>
             </button>
           </div>
 
@@ -1091,6 +1093,8 @@ export function App() {
               language={preferences.language}
               onLanguageChange={(lang) => updatePreferences({ language: lang })}
               onAnalyzeImage={handleAnalyzeImage}
+              onSpeakText={speakText}
+              onStopSpeech={() => speechController.stop()}
               onRunSampleSign={handleRunSampleSign}
               onSwitchToUpload={() => navigate('upload')}
               onRetry={lastScanPayload ? handleRetryLastScan : undefined}
@@ -1219,15 +1223,15 @@ export function App() {
           </div>
         </main>
 
-        {/* Quiet Desktop Footer */}
+        {/* Quiet Desktop & Tablet Footer (extra right clearance avoids floating SarvamVoiceDock) */}
         <footer className="relative z-10 hidden border-t border-[#8A6420]/25 bg-[#F1E4C9]/55 py-7 md:block">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 text-[1rem] text-[var(--ms-ink-muted)]">
-            <p>
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 md:pr-64 lg:flex-row lg:items-center lg:justify-between lg:gap-6 text-[1rem] text-[var(--ms-ink-muted)]">
+            <p className="min-w-0">
               <span className="ms-brand-wordmark text-[var(--ms-ink)]">MoveSight</span>
               <span aria-hidden="true"> · </span>
               Assistive transit information tool. Not a replacement for a cane, guide dog, or station staff.
             </p>
-            <div className="flex items-center gap-6 shrink-0">
+            <div className="flex flex-wrap items-center gap-5 shrink-0">
               <button type="button" onClick={() => navigate('history')} className="min-h-[48px] px-1 font-semibold hover:text-[var(--ms-accent)] whitespace-nowrap">
                 History
               </button>

@@ -118,6 +118,15 @@ Reads railway/metro PDF circulars or notice photos (`<= 8 MB`, `application/pdf`
 
 ---
 
+### `POST /api/path-alert/analyze`
+Inspects a transient walking-path camera frame or test photo for surface hazards (`pothole`, `broken road`, `open drain`, `step`, `kerb`, `water`, `mud`, `loose gravel`), slip/trip items (`banana peel`, `litter`, `stone`, `wire`), and obstacles (`pole`, `barrier`, `parked vehicle`, `animal`, `person`, `low branch`, or generic `obstacle`). Returns prioritized hazard JSON and a short localized caution sentence (never claims the path is clear; never persists frames).
+
+- **Rate Limit:** `25 req / min` (`scanLimiter`)
+- **Request Body (`application/json`):** `{ imageBase64: string, mimeType: "image/jpeg" | "image/png" | "image/webp", targetLanguage: LanguageCode }`
+- **Response `200 OK`:** `PathAlertAnalysisResponse` (`hazards`, `primaryHazard`, `unclear`, `alertSentenceEn`, `alertSentenceTranslated`, `targetLanguage`, `safetyReminder`, `shouldSpeak`, `latencyMs`, `providers`, `warnings`)
+
+---
+
 ## 2. External Sarvam AI REST Calls (`server/sarvamClient.ts`)
 
 Base URL: `https://api.sarvam.ai` | Auth Header: `api-subscription-key: <SARVAM_API_KEY>`  

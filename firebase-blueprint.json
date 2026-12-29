@@ -18,7 +18,7 @@
         },
         "language": {
           "type": "string",
-          "enum": ["en-IN", "hi-IN", "te-IN"],
+          "enum": ["en-IN", "hi-IN", "te-IN", "ta-IN", "kn-IN", "ml-IN", "bn-IN", "mr-IN"],
           "description": "Preferred spoken and translated instruction language."
         },
         "speechRate": {
@@ -31,7 +31,7 @@
         },
         "highContrast": {
           "type": "boolean",
-          "description": "Whether enhanced dark high-contrast mode is enabled."
+          "description": "Whether enhanced high-contrast accessibility mode is enabled."
         },
         "largeText": {
           "type": "boolean",
@@ -92,7 +92,7 @@
         },
         "targetLanguage": {
           "type": "string",
-          "enum": ["en-IN", "hi-IN", "te-IN"],
+          "enum": ["en-IN", "hi-IN", "te-IN", "ta-IN", "kn-IN", "ml-IN", "bn-IN", "mr-IN"],
           "description": "Language of the translated instruction."
         },
         "arrows": {
@@ -129,7 +129,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["recognition", "audio", "accessibility", "general"],
+          "enum": ["recognition", "translation", "pronunciation", "unclear", "audio", "accessibility", "general"],
           "description": "Topic of the feedback report."
         },
         "message": {

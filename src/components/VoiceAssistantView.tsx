@@ -407,18 +407,18 @@ export function VoiceAssistantView({
         description="Speak commands like Repeat or ask natural questions across 8 Indian languages using Sarvam AI."
         artwork={TRANSIT_ARTWORKS.transitTerminalNight}
         rightSlot={
-          <div className="flex flex-col gap-1.5 sm:min-w-[230px]">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2.5">
             <label
               htmlFor="voice-language-select"
-              className="text-xs font-semibold uppercase tracking-wider text-[var(--ms-teal)]"
+              className="text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap"
             >
-              Active Language
+              Active language
             </label>
             <select
               id="voice-language-select"
               value={language}
               onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-              className={`min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[#060919]/90 px-3.5 py-2 text-sm font-semibold text-[var(--ms-ink)] focus:border-[var(--ms-teal)] ${getLanguageOption(language).fontClass}`}
+              className={`min-h-[48px] w-full max-w-full rounded-xl border border-[#8A6420]/35 bg-white px-3.5 py-2 text-sm font-semibold text-[var(--ms-ink)] shadow-xs focus:border-[var(--ms-accent)] sm:w-auto ${getLanguageOption(language).fontClass}`}
             >
               {SUPPORTED_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -581,7 +581,7 @@ export function VoiceAssistantView({
 
           <div
             aria-live="polite"
-            className="flex min-h-[260px] max-h-[380px] flex-1 flex-col gap-3 overflow-y-auto rounded-xl border border-[var(--ms-border)] bg-[#060919]/80 p-4"
+            className="flex min-h-[260px] max-h-[380px] flex-1 flex-col gap-3 overflow-y-auto rounded-xl border border-[#8A6420]/25 bg-[#FBF7F0] p-4"
           >
             {chatMessages.length === 0 && !isThinking ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -666,7 +666,7 @@ export function VoiceAssistantView({
                   ? 'ప్రశ్న అడగండి లేదా కమాండ్ టైప్ చేయండి...'
                   : 'Ask a question or type a command...'
               }
-              className="min-h-[48px] flex-1 rounded-xl border border-[var(--ms-border)] bg-[#060919]/85 px-4 text-sm text-[var(--ms-ink)] placeholder:text-[var(--ms-ink-muted)] focus:border-[var(--ms-teal)]"
+              className="min-h-[48px] flex-1 rounded-xl border border-[#8A6420]/35 bg-white px-4 text-sm text-[var(--ms-ink)] placeholder:text-[var(--ms-ink-muted)] focus:border-[var(--ms-accent)]"
             />
             <button
               type="submit"

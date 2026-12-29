@@ -199,7 +199,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
         <p className="mt-1 text-sm text-[var(--ms-ink-muted)]">
           Captured live with MoveSight and narrated using Sarvam Bulbul v3 human voice synthesis.
         </p>
-        <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--ms-border)] bg-[#060919]">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--ms-border)] bg-[#1F1B16]">
           <video
             src={demoVideoUrl}
             controls

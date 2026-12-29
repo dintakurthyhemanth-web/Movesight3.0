@@ -171,7 +171,7 @@ export function SettingsView({
                   High-contrast boost
                 </span>
                 <span className="block text-sm text-[var(--ms-ink-muted)]">
-                  Deepens the navy backdrop and sharpens text borders for maximum contrast.
+                  Maximizes pure white card contrast, darkens text, and thickens borders for bright daylight readability.
                 </span>
               </div>
               <input

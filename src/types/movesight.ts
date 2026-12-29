@@ -187,3 +187,36 @@ export interface LanguageTestResult {
   ttsOk: boolean;
   error?: string;
 }
+
+export type PathHazardCategory = 'surface' | 'slip_trip' | 'obstacle';
+
+export type PathHazardPosition = 'left' | 'centre' | 'right';
+
+export type PathHazardUrgency = 'high' | 'medium';
+
+export interface PathHazardItem {
+  hazardType: string;
+  category: PathHazardCategory;
+  position: PathHazardPosition;
+  urgency: PathHazardUrgency;
+  confidence: ConfidenceLevel;
+}
+
+export interface PathAlertAnalysisResponse {
+  hazards: PathHazardItem[];
+  primaryHazard: PathHazardItem | null;
+  unclear: boolean;
+  unclearReason?: string;
+  alertSentenceEn: string;
+  alertSentenceTranslated: string;
+  targetLanguage: LanguageCode;
+  safetyReminder: string;
+  shouldSpeak: boolean;
+  latencyMs: number;
+  providers: {
+    vision: string;
+    translation: string;
+  };
+  warnings: string[];
+}
+

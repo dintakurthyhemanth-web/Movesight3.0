@@ -89,6 +89,39 @@ function useScrollReveal() {
   return { ref, visible };
 }
 
+function useGentleParallax() {
+  const [offsetY, setOffsetY] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let rafId = 0;
+
+    const update = () => {
+      rafId = 0;
+      const paused = document.documentElement.classList.contains('ms-paused');
+      if (reducedQuery.matches || paused) {
+        setOffsetY(0);
+        return;
+      }
+      const next = Math.min(18, Math.max(-12, window.scrollY * 0.05));
+      setOffsetY(next);
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  return offsetY;
+}
+
 interface HomeViewProps {
   language: LanguageCode;
   onLanguageChange: (lang: LanguageCode) => void;
@@ -121,6 +154,7 @@ export function HomeView({
   const [showDemoVideo, setShowDemoVideo] = useState(false);
   const isSpeakingNow = speechPhase === 'speaking' || speechPhase === 'synthesizing';
   const langOption = getLanguageOption(language);
+  const parallaxOffset = useGentleParallax();
 
   const galleryReveal = useScrollReveal();
   const workflowReveal = useScrollReveal();
@@ -136,101 +170,98 @@ export function HomeView({
 
   return (
     <div className="space-y-12 pb-12 sm:space-y-16">
-      {/* Hero Section: Warm Ivory Luxury Editorial with Soft Ivory Backdrop Overlay */}
+      {/* Hero Section: Hand-Designed Warm Ivory Editorial Stage with Soft Ivory Station Backdrop */}
       <section
         aria-labelledby="hero-heading"
         className="ms-card-surface relative overflow-hidden rounded-[24px] p-5 text-[var(--ms-ink)] sm:rounded-[28px] sm:p-8 lg:p-10"
       >
-        {/* Preserved Golden Hour Anime Station Backdrop with Soft Ivory Overlay & Gentle Parallax */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
+        {/* Preserved Golden Hour Anime Station Backdrop with Gentle Parallax & Soft Ivory Veil */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
           <img
             src={TRANSIT_ARTWORKS.stationGoldenHour.path}
             alt=""
             referrerPolicy="no-referrer"
-            className="ms-hero-drift h-full w-full object-cover opacity-35"
+            style={{ transform: `translate3d(0, ${parallaxOffset.toFixed(1)}px, 0) scale(1.06)` }}
+            className="h-full w-full object-cover opacity-32 transition-transform duration-150 ease-out"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#FBF7F0]/96 via-[#FBF7F0]/90 to-[#FBF7F0]/72" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#FBF7F0]/92 via-transparent to-[#FBF7F0]/65" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#FBF7F0]/97 via-[#FBF7F0]/91 to-[#FBF7F0]/74" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#FBF7F0]/94 via-transparent to-[#FBF7F0]/68" />
         </div>
 
-        <div className="relative z-10 grid grid-cols-1 items-stretch gap-7 lg:grid-cols-12 lg:gap-10">
-          {/* Left Column: Mission, Language Selector, Dominant "Scan a sign" CTA, Live Welcome Speech */}
-          <div className="flex flex-col justify-center space-y-4 sm:space-y-5 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#8A6420]/25 pb-3">
-              <p className="text-[1rem] text-[var(--ms-ink-muted)]">
-                <span className="font-semibold text-[#6B4C14]">Turning signs into sound</span>
-                <span className="hidden sm:inline" aria-hidden="true"> · </span>
-                <span className="hidden sm:inline">Accessible transit voice guide</span>
+        <div className="relative z-10 grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Left Column: Mission, Language Select, Unmistakable Primary CTA "Scan a sign", Calm Audio Strip */}
+          <div className="flex flex-col justify-between space-y-5 lg:col-span-7">
+            <div className="space-y-5">
+              {/* Editorial Header Line with Subtle Gold Divider */}
+              <div className="flex flex-col items-stretch justify-between gap-3 border-b border-[#8A6420]/25 pb-3.5 sm:flex-row sm:flex-wrap sm:items-center">
+                <p className="min-w-0 text-[1rem] text-[var(--ms-ink-muted)]">
+                  <span className="font-semibold text-[#6B4C14]">Turning signs into sound</span>
+                  <span className="hidden sm:inline" aria-hidden="true"> · </span>
+                  <span className="hidden sm:inline">Accessible transit guide</span>
+                </p>
+
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2.5 min-w-0">
+                  <label htmlFor="home-language-select" className="text-[0.9375rem] font-semibold text-[var(--ms-ink)] sm:text-[1rem]">
+                    Language
+                  </label>
+                  <select
+                    id="home-language-select"
+                    value={language}
+                    onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
+                    className={`min-h-[48px] w-full max-w-full rounded-xl border border-[#8A6420]/35 bg-white px-3.5 py-2 text-[1rem] font-semibold text-[var(--ms-ink)] shadow-xs transition-colors hover:border-[var(--ms-accent)] sm:w-auto ${langOption.fontClass}`}
+                  >
+                    {SUPPORTED_LANGUAGES.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label} ({opt.nativeLabel})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Scale: 35px (2.1875rem) on phones, 44px (2.75rem) on desktop; line-height 1.3; Noto Serif 600 */}
+              <h1
+                id="hero-heading"
+                className={`text-[2.1875rem] font-semibold leading-[1.3] tracking-tight text-[var(--ms-ink)] md:text-[2.75rem] ${langOption.fontClass}`}
+              >
+                Hear railway &amp; metro signs clearly in your language
+              </h1>
+
+              <p className="max-w-[58ch] text-[1.125rem] leading-[1.6] text-[var(--ms-ink-muted)]">
+                <span className="ms-brand-wordmark text-[var(--ms-ink)]">MoveSight</span> turns
+                platform boards, directional arrows, and station notices into calm spoken guidance across
+                8 Indian languages.
               </p>
 
-              <div className="flex items-center gap-2">
-                <label htmlFor="home-language-select" className="sr-only sm:not-sr-only sm:text-[1rem] sm:font-semibold sm:text-[var(--ms-ink)]">
-                  Language
-                </label>
-                <select
-                  id="home-language-select"
-                  value={language}
-                  onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-                  className={`min-h-[48px] rounded-xl border border-[#8A6420]/35 bg-white px-3 py-2 text-[1rem] font-semibold text-[var(--ms-ink)] shadow-xs ${langOption.fontClass}`}
-                >
-                  {SUPPORTED_LANGUAGES.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {opt.label} ({opt.nativeLabel})
-                    </option>
-                  ))}
-                </select>
+              {/* Single Dominant Primary Focal Action: "Scan a sign" */}
+              <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                   type="button"
-                  onClick={() => onNavigate('languages')}
-                  className="hidden min-h-[48px] items-center px-2 text-[1rem] font-semibold text-[var(--ms-accent)] hover:underline whitespace-nowrap sm:inline-flex"
+                  onClick={() => onNavigate('scan')}
+                  className="ms-btn-press inline-flex min-h-[56px] w-full items-center justify-center gap-3 rounded-2xl bg-[var(--ms-accent)] px-6 py-3.5 text-[1.125rem] font-semibold text-[var(--ms-accent-ink)] shadow-[var(--ms-shadow-elevated)] hover:bg-[var(--ms-accent-hover)] sm:w-auto sm:px-8"
                 >
-                  Test 8 voices
+                  <Camera className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>Scan a sign</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('upload')}
+                  className="ms-btn-press inline-flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-2xl border border-[#8A6420]/35 bg-white px-5 py-3 text-[1rem] font-semibold text-[var(--ms-ink)] shadow-xs hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] sm:w-auto sm:px-6"
+                >
+                  <Upload className="h-5 w-5 shrink-0 text-[var(--ms-accent)]" aria-hidden="true" />
+                  <span>Upload image or PDF</span>
                 </button>
               </div>
             </div>
 
-            {/* Scale: 35px (2.1875rem) on phones, 44px (2.75rem) on desktop; line-height 1.3; Noto Serif 600 */}
-            <h1
-              id="hero-heading"
-              className={`text-[2.1875rem] font-semibold leading-[1.3] tracking-tight text-[var(--ms-ink)] md:text-[2.75rem] ${langOption.fontClass}`}
-            >
-              Hear railway &amp; metro signs clearly in your language
-            </h1>
-
-            <p className="max-w-[60ch] text-[1.125rem] leading-[1.6] text-[var(--ms-ink-muted)]">
-              <span className="ms-brand-wordmark text-[var(--ms-ink)]">MoveSight</span> turns platform
-              numbers, exit arrows, and station notices into calm spoken instructions across 8 Indian
-              languages.
-            </p>
-
-            {/* Primary Focal Action: "Scan a sign" in Emerald #0F5C4A with crisp White text */}
-            <div className="flex flex-col gap-3 pt-0.5 sm:flex-row sm:flex-wrap sm:items-center">
-              <button
-                type="button"
-                onClick={() => onNavigate('scan')}
-                className="ms-btn-press inline-flex min-h-[56px] items-center justify-center gap-3 rounded-2xl bg-[var(--ms-accent)] px-8 py-3.5 text-[1.125rem] font-semibold text-[var(--ms-accent-ink)] shadow-[var(--ms-shadow-elevated)] hover:bg-[var(--ms-accent-hover)] whitespace-nowrap shrink-0"
-              >
-                <Camera className="h-5 w-5" aria-hidden="true" />
-                Scan a sign
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('upload')}
-                className="ms-btn-press inline-flex min-h-[54px] items-center justify-center gap-3 rounded-2xl border border-[#8A6420]/35 bg-white px-7 py-3 text-[1rem] font-semibold text-[var(--ms-ink)] shadow-xs hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] whitespace-nowrap shrink-0"
-              >
-                <Upload className="h-5 w-5 text-[var(--ms-accent)]" aria-hidden="true" />
-                Upload image or PDF
-              </button>
-            </div>
-
-            {/* Interactive Sarvam Voice Welcome Card with Live Audio Waveform */}
-            <div className="rounded-2xl border border-[#8A6420]/25 bg-white/95 p-4 shadow-[var(--ms-shadow-card)]">
+            {/* Clean Hairline Audio & Voice Controls (No nested card clutter) */}
+            <div className="space-y-3 border-t border-[#8A6420]/25 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <button
                   type="button"
                   onClick={handleToggleWelcomeVoice}
-                  className={`ms-btn-press inline-flex min-h-[48px] items-center gap-2.5 rounded-xl px-5 py-2.5 text-[1rem] font-semibold whitespace-nowrap shrink-0 ${
+                  className={`ms-btn-press inline-flex min-h-[48px] items-center gap-2.5 rounded-xl px-4 py-2.5 text-[1rem] font-semibold sm:px-5 ${
                     isSpeakingNow
                       ? 'border border-[var(--ms-danger-border)] bg-[var(--ms-danger-bg)] text-[var(--ms-danger-ink)]'
                       : 'border border-[var(--ms-accent)]/35 bg-[#ECF5F2] text-[var(--ms-accent)] hover:bg-[var(--ms-accent)] hover:text-white'
@@ -238,13 +269,13 @@ export function HomeView({
                 >
                   {isSpeakingNow ? (
                     <>
-                      <Square className="h-4 w-4 fill-current" aria-hidden="true" />
-                      Stop voice greeting
+                      <Square className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
+                      <span>Stop voice greeting</span>
                     </>
                   ) : (
                     <>
-                      <Volume2 className="h-4 w-4" aria-hidden="true" />
-                      Hear welcome speech
+                      <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Hear welcome speech</span>
                     </>
                   )}
                 </button>
@@ -254,47 +285,57 @@ export function HomeView({
                   bars={16}
                   size="sm"
                   barClassName="bg-[var(--ms-accent)]"
-                  className="min-w-[110px] max-w-xs flex-1"
+                  className="min-w-[96px] max-w-xs flex-1"
                 />
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#8A6420]/20 pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onStopSpeech();
-                    setShowDemoVideo(true);
-                  }}
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#8A6420]/30 bg-[var(--ms-canvas)] px-4 py-2 text-[1rem] font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] whitespace-nowrap"
-                >
-                  <Play className="h-4 w-4 fill-current text-[#8A6420]" aria-hidden="true" />
-                  Watch 15s walkthrough
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[1rem]">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onStopSpeech();
+                      setShowDemoVideo(true);
+                    }}
+                    className="inline-flex min-h-[48px] items-center gap-2 font-semibold text-[var(--ms-ink)] transition-colors hover:text-[var(--ms-accent)]"
+                  >
+                    <Play className="h-4 w-4 shrink-0 fill-current text-[#8A6420]" aria-hidden="true" />
+                    <span>Watch 15s walkthrough</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => onNavigate('voice')}
-                  className="inline-flex min-h-[48px] items-center gap-2 px-2 text-[1rem] font-semibold text-[var(--ms-accent)] hover:underline whitespace-nowrap"
-                >
-                  <Mic className="h-4 w-4" aria-hidden="true" />
-                  Open voice assistant
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('voice')}
+                    className="inline-flex min-h-[48px] items-center gap-2 font-semibold text-[var(--ms-accent)] hover:underline"
+                  >
+                    <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Open voice assistant</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('languages')}
+                    className="inline-flex min-h-[48px] items-center gap-1.5 font-semibold text-[#6B4C14] hover:text-[var(--ms-accent)] hover:underline"
+                  >
+                    <Languages className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Test 8 voices</span>
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <p role="status" aria-live="polite" className="text-[1rem] text-[var(--ms-ink-muted)]">
-              {isSpeakingNow
-                ? speechPhase === 'synthesizing'
-                  ? 'Synthesizing voice via Sarvam Bulbul v3...'
-                  : `Speaking aloud via ${speechProvider || 'Sarvam Bulbul v3'}`
-                : capabilities?.sarvamConfigured
-                ? 'Vision OCR active · Sarvam 105B, Bulbul v3, Mayura v1 & Saaras v4 connected · 8 Indian languages'
-                : 'Keyboard and screen-reader ready across 8 Indian languages'}
-            </p>
+              <p role="status" aria-live="polite" className="text-[1rem] leading-[1.6] text-[var(--ms-ink-muted)]">
+                {isSpeakingNow
+                  ? speechPhase === 'synthesizing'
+                    ? 'Synthesizing voice via Sarvam Bulbul v3...'
+                    : `Speaking aloud via ${speechProvider || 'Sarvam Bulbul v3'}`
+                  : capabilities?.sarvamConfigured
+                  ? 'Vision OCR ready · Sarvam 105B, Bulbul v3, Mayura v1 & Saaras v4 connected'
+                  : 'Keyboard and screen-reader ready across 8 Indian languages'}
+              </p>
+            </div>
           </div>
 
-          {/* Right Column: Preserved Commuter Illustration with Soft Ivory Scrim & Subtle Gold Scan Beam */}
+          {/* Right Column: Preserved Commuter Anime Artwork with Gentle Ivory Vignette (No boxy sticker obscuring subject) */}
           <div className="lg:col-span-5">
             <div className="group relative h-full min-h-[300px] overflow-hidden rounded-2xl border border-[#8A6420]/30 bg-[#F1E4C9] shadow-[var(--ms-shadow-elevated)]">
               <img
@@ -304,37 +345,37 @@ export function HomeView({
                 className="ms-hero-drift h-full w-full object-cover"
               />
 
-              {/* Soft Ivory Overlay Scrim */}
+              {/* Subtle Soft Ivory Vignette at Bottom for Editorial Caption Legibility */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#FBF7F0]/95 via-[#FBF7F0]/22 to-transparent"
+                className="absolute inset-0 bg-gradient-to-t from-[#FBF7F0]/95 via-[#FBF7F0]/28 to-transparent"
               />
 
-              {/* Subtle Gold Optical Viewfinder Corner Brackets */}
+              {/* Subtle Antique Gold Optical Viewfinder Corner Brackets */}
               <div aria-hidden="true" className="pointer-events-none absolute inset-4">
-                <span className="absolute left-0 top-0 h-7 w-7 rounded-tl-lg border-l-2 border-t-2 border-[#8A6420]/80" />
-                <span className="absolute right-0 top-0 h-7 w-7 rounded-tr-lg border-r-2 border-t-2 border-[#8A6420]/80" />
-                <span className="absolute bottom-0 left-0 h-7 w-7 rounded-bl-lg border-b-2 border-l-2 border-[#8A6420]/80" />
-                <span className="absolute bottom-0 right-0 h-7 w-7 rounded-br-lg border-b-2 border-r-2 border-[#8A6420]/80" />
+                <span className="absolute left-0 top-0 h-6 w-6 rounded-tl-lg border-l-2 border-t-2 border-[#8A6420]/85" />
+                <span className="absolute right-0 top-0 h-6 w-6 rounded-tr-lg border-r-2 border-t-2 border-[#8A6420]/85" />
+                <span className="absolute bottom-0 left-0 h-6 w-6 rounded-bl-lg border-b-2 border-l-2 border-[#8A6420]/85" />
+                <span className="absolute bottom-0 right-0 h-6 w-6 rounded-br-lg border-b-2 border-r-2 border-[#8A6420]/85" />
               </div>
 
-              {/* Gentle Scanning Light Beam */}
+              {/* Delicate Gold Scanning Beam */}
               <div
                 aria-hidden="true"
                 className="ms-scan-beam pointer-events-none absolute inset-x-4 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#8A6420] to-transparent opacity-80"
               />
 
-              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-4 sm:p-5">
-                <div className="flex-1 rounded-xl border border-[#8A6420]/30 bg-white/94 p-4 shadow-sm backdrop-blur-md">
+              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-7 pb-6 pt-5">
+                <div className="space-y-1">
                   <p className="text-[1rem] font-semibold text-[var(--ms-accent)]">
-                    Optical scan to speech
+                    Optical scan to spoken guidance
                   </p>
-                  <p className="mt-1 text-[1rem] leading-[1.5] text-[var(--ms-ink)]">
-                    Built for railway stations, metro concourses, and bus terminals across India.
+                  <p className="text-[1rem] leading-[1.5] text-[var(--ms-ink)]">
+                    Built for railway platforms, metro concourses, and bus terminals.
                   </p>
                 </div>
                 {speechPhase === 'speaking' && (
-                  <div className="rounded-xl border border-[#8A6420]/30 bg-white/94 p-2.5 shadow-sm">
+                  <div className="shrink-0 rounded-xl border border-[#8A6420]/30 bg-white/95 p-2.5 shadow-xs">
                     <VoiceWaveform
                       active
                       bars={6}
@@ -404,10 +445,10 @@ export function HomeView({
           <button
             type="button"
             onClick={onRunSampleNotice}
-            className="group inline-flex min-h-[48px] items-center gap-2 text-[1rem] font-semibold text-[var(--ms-accent)] hover:underline whitespace-nowrap shrink-0"
+            className="group inline-flex min-h-[48px] items-center gap-2 text-[1rem] font-semibold text-[var(--ms-accent)] hover:underline shrink-0"
           >
-            Try Station Notice Reader
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            <span>Try Station Notice Reader</span>
+            <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1" aria-hidden="true" />
           </button>
         </div>
 
@@ -470,7 +511,7 @@ export function HomeView({
                     type="button"
                     disabled={busySampleId !== null}
                     onClick={() => onRunSampleSign(sample)}
-                    className="ms-btn-press inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-4 py-3 text-[1rem] font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+                    className="ms-btn-press inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-4 py-3 text-[1rem] font-semibold text-[var(--ms-accent)] transition-colors hover:border-[var(--ms-accent)] hover:bg-[var(--ms-accent)] hover:text-white disabled:opacity-60"
                   >
                     <Volume2 className="h-4 w-4" aria-hidden="true" />
                     {isBusy ? 'Analyzing sign...' : `Analyze ${sample.title}`}
@@ -482,22 +523,22 @@ export function HomeView({
         </div>
       </section>
 
-      {/* Champagne Section Band: "How MoveSight works" */}
+      {/* Champagne Architectural Band: "How MoveSight works" (No nested inner white wrapper box) */}
       <section
         ref={workflowReveal.ref}
         aria-labelledby="workflow-heading"
         className={`ms-champagne-band ms-reveal ${workflowReveal.visible ? 'is-visible' : ''} space-y-8 rounded-[28px] p-6 sm:p-10`}
       >
-        <div className="max-w-2xl">
+        <div className="max-w-2xl border-b border-[#8A6420]/25 pb-5">
           <h2 id="workflow-heading" className="text-[1.75rem] font-semibold leading-[1.3] text-[var(--ms-ink)]">
             How <span className="ms-brand-wordmark">MoveSight</span> works
           </h2>
-          <p className="mt-2 text-[1.125rem] leading-[1.6] text-[var(--ms-ink-muted)]">
+          <p className="mt-2 text-[1.125rem] leading-[1.6] text-[var(--ms-ink)]">
             A calm four-step pipeline designed for clarity, regional language accuracy, and zero guesswork.
           </p>
         </div>
 
-        <ol className="grid grid-cols-1 divide-y divide-[#8A6420]/25 rounded-2xl border border-[#8A6420]/25 bg-white shadow-[var(--ms-shadow-card)] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <ol className="grid grid-cols-1 divide-y divide-[#8A6420]/25 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
           {[
             {
               num: '01',
@@ -519,16 +560,21 @@ export function HomeView({
               title: 'Listen',
               body: 'Bulbul v3 speaks clear guidance aloud with interactive playback controls.',
             },
-          ].map((step) => (
-            <li key={step.num} className="flex flex-col justify-between p-6 sm:p-7">
-              <div className="space-y-3">
+          ].map((step, idx) => (
+            <li
+              key={step.num}
+              className={`flex flex-col justify-between py-5 sm:px-6 sm:py-4 ${
+                idx === 0 ? 'lg:pl-0' : ''
+              } ${idx === 3 ? 'lg:pr-0' : ''}`}
+            >
+              <div className="space-y-2.5">
                 <span className="font-mono text-[1rem] font-semibold tabular-nums tracking-wider text-[#6B4C14]">
                   {step.num}
                 </span>
                 <h3 className="text-[1.375rem] font-semibold leading-[1.3] text-[var(--ms-ink)]">
                   {step.title}
                 </h3>
-                <p className="text-[1rem] leading-[1.6] text-[var(--ms-ink-muted)]">{step.body}</p>
+                <p className="text-[1rem] leading-[1.6] text-[var(--ms-ink)]">{step.body}</p>
               </div>
             </li>
           ))}

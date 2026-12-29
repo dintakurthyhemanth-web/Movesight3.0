@@ -5,7 +5,7 @@
 [![Target Event](https://img.shields.io/badge/Sarvam%20AI-Year--End%20Hackathon%202026-0F5C4A)](#8-sarvam-ai-integration-details)
 [![Languages](https://img.shields.io/badge/Supported%20Languages-8%20(7%20Indian%20%2B%20English)-8A6420)](#9-supported-languages-matrix)
 [![Stack](https://img.shields.io/badge/Stack-React%2019%20%C2%B7%20Express%20%C2%B7%20TypeScript-1F1B16)](#7-technology-stack)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-14%2F14%20Passing-0F5C4A)](#15-testing--verification-summary)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-21%2F21%20Passing-0F5C4A)](#15-testing--verification-summary)
 
 ---
 
@@ -53,7 +53,7 @@ MoveSight separates **visual reading** from **grounded transit explanation**, **
 | Module / View | Functionality Implemented in Codebase |
 | --- | --- |
 | **Home (`HomeView.tsx`)** | Warm ivory editorial landing screen with 8-language selector, one-tap **"Scan a sign"** CTA, Sarvam welcome audio greeting with live waveform, embedded 15-second walkthrough video modal, safety callout, and 3 one-click sample station sign cards. |
-| **Scan Environment (`ScanCameraView.tsx`)** | Live `getUserMedia` rear-camera viewfinder (`1280×720` ideal), shutter capture, client-side brightness/contrast/edge preprocessing, quality warnings, retry handling, and sample sign shortcuts. |
+| **Scan Environment & Path Alert (`ScanCameraView.tsx`)** | Dual-mode scanner: **Sign Reader** (`1280×720` rear-camera viewfinder, contrast/sharpness preprocessing, quality warnings, retry handling) and **Path Alert Mode** (detects potholes, open drains/drop-offs, slip/trip items, and obstacles with `left`/`centre`/`right` priority alerts, 5s repeat cooldown, cane safety reminders, and zero saved frames). |
 | **Image Upload (`ImageUploadView.tsx`)** | Drag-and-drop and file picker for `JPG`, `PNG`, and `WebP` (up to `8 MB`) with header magic-byte validation, preprocessing notes, empty-image guards, and retry controls. |
 | **Results & Instructions (`ResultsView.tsx`)** | Separates verbatim OCR text (`originalText`, `detectedLines`) from translated spoken guidance, animates detected arrows, lists verified `knowledgeHits`, lets users switch among all 8 languages on demand, supports *Explain Again*, consent-based Cloud save, and inline 4-button issue reporting. |
 | **Commuter Dashboard & Symbol Guide (`DashboardView.tsx`, `SymbolExplainerPanel.tsx`)** | Quick Scan hub, 8-language switcher, accessibility toggles (High Contrast Boost, Large Text Mode, Auto-Speak), recent Cloud scan replay, and searchable/filterable **13-entry Indian Transit Symbol Explainer** with read-aloud audio. |
@@ -77,17 +77,17 @@ MoveSight separates **visual reading** from **grounded transit explanation**, **
   - `sample_station_notice_1798303408560.jpg` (`Train 12723 Delay Notice`)
 - **Transit Backdrop & Hero Artwork (`src/assets/images/`):** `commuter_platform_cane_1798365966588.jpg`, `station_golden_hour_1798365965187.jpg`, `transit_terminal_night_1798365966415.jpg`.
 
-### UI Screenshots (Capture Before Submission)
-Rendered application screenshots have **not** yet been committed to `docs/screenshots/`. Once captured from a live browser session, place them at the paths below so they render directly on GitHub:
+### Live UI Screenshots (Captured From Running App)
+Real desktop screenshots captured from a live Playwright session against the running application are committed in [`docs/screenshots/`](docs/screenshots/):
 
-| Screen | Expected Repository Path | Status |
+| Screen | Repository Path | Status |
 | --- | --- | --- |
-| Home Screen (Ivory Light Theme) | `docs/screenshots/home.png` | Pending user capture |
-| Camera Scanner / Upload View | `docs/screenshots/scanner.png` | Pending user capture |
-| Sign Results & Directions View | `docs/screenshots/results.png` | Pending user capture |
-| Language Centre (8 Languages & 7 Speakers) | `docs/screenshots/languages.png` | Pending user capture |
-| Voice Studio & Audio Playback Dock | `docs/screenshots/audio-playback.png` | Pending user capture |
-| Station Notice Reader | `docs/screenshots/notice-reader.png` | Pending user capture |
+| Home Screen (Ivory Light Theme) | [`docs/screenshots/home.png`](docs/screenshots/home.png) | **Captured live** |
+| Camera Scanner / Viewfinder | [`docs/screenshots/scanner.png`](docs/screenshots/scanner.png) | **Captured live** |
+| Sign Results & Directions View | [`docs/screenshots/results.png`](docs/screenshots/results.png) | **Captured live** |
+| Language Centre (8 Languages & 7 Speakers) | [`docs/screenshots/languages.png`](docs/screenshots/languages.png) | **Captured live** |
+| Audio Playback & Sarvam Voice Dock | [`docs/screenshots/audio-playback.png`](docs/screenshots/audio-playback.png) | **Captured live** |
+| Station Notice Reader | [`docs/screenshots/notice-reader.png`](docs/screenshots/notice-reader.png) | **Captured live** |
 
 ---
 
@@ -114,6 +114,7 @@ flowchart TD
 
     API -->|"POST /api/voice/transcribe"| STT["Sarvam Saaras v4 (saaras:v4)<br/>Client Fallback: Web Speech API"]
     API -->|"POST /api/notice/analyze"| DOC["Sarvam Document AI (/doc-ai/v1/job/parse)<br/>+ Gemini Document Reader"]
+    API -->|"POST /api/path-alert/analyze"| PATH["Walking Path Alert Detector<br/>Priority Surface/Obstacle JSON (No Saved Frames)"]
 
     U <-->|"Google Auth + Consent Text-Only Saves"| FB["Firebase Auth & Cloud Firestore<br/>/users/{uid}, /scans/{id}, /feedback/{id}"]
 ```
@@ -195,9 +196,9 @@ npm install
 cp .env.example .env
 # Then add GEMINI_API_KEY and SARVAM_API_KEY inside .env (never commit .env)
 
-# 4. Run type checks and unit tests
+# 4. Run type checks and unit tests (21/21 passing)
 npm run lint
-npx --yes tsx --test src/utils/movesightLogic.test.ts src/utils/imagePreprocessing.test.ts server/rateLimit.test.ts
+npx --yes tsx --test src/utils/movesightLogic.test.ts src/utils/imagePreprocessing.test.ts src/utils/pathAlertLogic.test.ts src/utils/fontLoader.test.ts server/rateLimit.test.ts
 
 # 5. Start the development server (Express API + Vite middleware on port 3000)
 npm run dev
@@ -260,10 +261,11 @@ Configure secrets in `.env` locally (or via environment secrets in your hosting 
 | Check Type | Scope & Result |
 | --- | --- |
 | **Type Check (`npm run lint`)** | **Pass** — `tsc --noEmit` exits cleanly with 0 errors. |
-| **Unit Tests (`tsx --test`)** | **14 / 14 Pass** across `src/utils/movesightLogic.test.ts`, `src/utils/imagePreprocessing.test.ts`, and `server/rateLimit.test.ts` (covers preprocessing, uncertainty safety gate, 8-language script detection, voice command parsing, upload validation, magic-byte signatures, Firestore sanitization, and rate limiting). |
-| **Live 8-Language Diagnostic (`POST /api/language/test`)** | **8 / 8 Pass** (executed `2026-12-26` with live `SARVAM_API_KEY`): verified `Mayura v1` translation (`722–872 ms`) and `Bulbul v3` 24 kHz WAV synthesis (`192.6–352.3 KB`) across `en-IN`, `te-IN`, `hi-IN`, `ta-IN`, `kn-IN`, `ml-IN`, `bn-IN`, and `mr-IN`. |
-| **Sign-to-Speech Pipeline Checks** | Verified platform board, exit sign, warning board, directional arrow, dark/blurry capture rejection, and non-sign rejection against `POST /api/scan/analyze` + `POST /api/tts`. |
-| **Pending Manual Hardware Tests** | Real mobile rear-camera capture under station glare, physical microphone STT (`saaras:v4`) across noisy concourses and regional accents, physical Android TalkBack / iOS VoiceOver sweeps, and interactive Google Sign-In popup + live Firestore writes. |
+| **Unit Tests (`tsx --test`)** | **21 / 21 Pass** across `src/utils/movesightLogic.test.ts`, `src/utils/imagePreprocessing.test.ts`, `src/utils/pathAlertLogic.test.ts`, `src/utils/fontLoader.test.ts`, and `server/rateLimit.test.ts`. |
+| **Live 8-Language Diagnostic (`POST /api/language/test`)** | **8 / 8 Pass** (verified live with `SARVAM_API_KEY`): `Mayura v1` translation + `Bulbul v3` 24 kHz WAV synthesis across all 8 languages; re-verified live on Telugu in Language Centre UI. |
+| **End-to-End Sign, Notice, Path Alert & Voice Checks** | Verified live in Playwright + API checks: platform sign scan (`PLATFORM 3`), warning upload, blank image safety rejection (`isUnclear: true`), Station Notice Reader extraction, Sarvam `105B` Voice Q&A, `Path Alert` priority output, Hindi `Mayura v1` translation, and `Bulbul v3` WAV playback + `Stop`. |
+| **Multi-Viewport Responsive Audit** | Verified **0 horizontal overflow**, **0 clipped controls**, and **0 dock/footer overlaps** in Playwright across `320×640`, `360×800`, `768×1024`, `1024×768`, `1280×800`, and `Large Text Mode` (`ms-large-text`). |
+| **Pending Manual Hardware Tests** | Physical phone rear-camera capture outdoors, physical microphone STT (`saaras:v4`) in noisy station concourses, physical Android TalkBack / iOS VoiceOver sweeps, and interactive Google Sign-In popup + live Firestore writes. |
 
 Full test matrices, commands, and pending test checklists are documented in [`docs/TESTING.md`](docs/TESTING.md).
 
@@ -273,17 +275,14 @@ Full test matrices, commands, and pending test checklists are documented in [`do
 
 1. **Sarvam Document AI Asynchronous Behavior:** `POST /api/notice/analyze` submits an async job to `/doc-ai/v1/job/parse`, while Gemini Document Reader performs immediate synchronous extraction so commuters never wait indefinitely for polling.
 2. **Online Dependency for AI Inference:** OCR (`gemini-3.5-flash-lite`), `sarvam-105b`, `mayura:v1`, `bulbul:v3`, and `saaras:v4` require internet connectivity; client `window.speechSynthesis` and Web `SpeechRecognition` act only as browser fallbacks.
-3. **Partial UI Theme Transition Across Views:** The app shell (`App.tsx`, `SarvamVoiceDock.tsx`, `TransitBackdrop.tsx`, `index.html`, `index.css`) and `HomeView.tsx` use the updated warm Ivory/Emerald light theme, while `TransitPageHeader.tsx` and interior views (`DashboardView`, `ScanCameraView`, `ImageUploadView`, `ResultsView`, `VoiceAssistantView`, `NoticeReaderView`, `HistoryView`, `SettingsView`, `AboutView`, `LanguageCentreView`) still retain some earlier dark navy backdrops and the legacy Settings High-Contrast label (*"Deepens the navy backdrop..."*).
-4. **Blueprint Metadata Sync:** `firestore.rules` has already been updated for all **8 languages** and **7 feedback categories**, whereas `firebase-blueprint.json` still reflects the earlier 3-language / 4-category draft schema.
-5. **Indic Physical Sign OCR & Live Mic Hardware Coverage:** End-to-end camera OCR on multi-script physical Indian railway signboards and noisy-station `saaras:v4` microphone tests remain pending real-world mobile validation.
+3. **Indic Physical Sign OCR & Live Mic Hardware Coverage:** End-to-end camera OCR on multi-script physical Indian railway signboards, physical cane-assisted Path Alert walks, and noisy-station `saaras:v4` microphone tests remain pending real-world mobile hardware validation.
 
 ---
 
 ## 17. Roadmap
 
-- **Phase 1 (Completed):** Core scan-to-speech pipeline, Uncertainty Safety Gate, client image preprocessing, 8-language `Mayura v1` + `Bulbul v3` support, 7 selectable speakers, Voice Studio, Notice Reader, Transit Knowledge Base, unit tests, and Ivory Home screen redesign.
-- **Phase 2 (In Progress):** Complete the Ivory/Emerald visual consistency pass across interior views & `TransitPageHeader.tsx`, update `SettingsView.tsx` high-contrast copy, sync `firebase-blueprint.json` with `firestore.rules`, and capture live UI screenshots for `docs/screenshots/`.
-- **Phase 3 (Planned):** Evaluate adding **Gujarati (`gu-IN`), Punjabi (`pa-IN`), and Odia (`or-IN`)**; add async Sarvam Document AI job polling for multi-page PDF circulars; run real-station TalkBack/VoiceOver accessibility field testing.
+- **Phase 1 & 2 (Completed):** Core scan-to-speech pipeline, Uncertainty Safety Gate, client image preprocessing, 8-language `Mayura v1` + `Bulbul v3` support, 7 selectable speakers, Voice Studio, Notice Reader, Path Alert mode, Transit Knowledge Base, unified Ivory/Emerald light theme across all 11 views, synced `firebase-blueprint.json`, `21/21` unit tests, multi-viewport responsive fixes, and live captured screenshots in `docs/screenshots/`.
+- **Phase 3 (Planned):** Evaluate adding **Gujarati (`gu-IN`), Punjabi (`pa-IN`), and Odia (`or-IN`)**; add async Sarvam Document AI job polling for multi-page PDF circulars; run physical-device TalkBack/VoiceOver and noisy-station field testing.
 
 See [`docs/PROJECT_ROADMAP.md`](docs/PROJECT_ROADMAP.md) for the full breakdown.
 
@@ -292,7 +291,7 @@ See [`docs/PROJECT_ROADMAP.md`](docs/PROJECT_ROADMAP.md) for the full breakdown.
 ## 18. Project Links
 
 - **GitHub Repository:** [https://github.com/dintakurthyhemanth-web/transitsight](https://github.com/dintakurthyhemanth-web/transitsight)
-- **Hosted / Preview URL:** *Pending public deployment confirmation — add final live app URL prior to submission*
+- **Live Application URL:** [https://ais-pre-g3wovexhi7tx7t7mwil2wz-795756587218.asia-east1.run.app](https://ais-pre-g3wovexhi7tx7t7mwil2wz-795756587218.asia-east1.run.app)
 - **15-Second Walkthrough Video (Local Repo Asset):** [`src/assets/videos/movesight_demo_15s.mp4`](src/assets/videos/movesight_demo_15s.mp4)
 - **Hackathon Submission Link:** *To be added once submitted on the Sarvam AI Year-End Hackathon 2026 portal*
 

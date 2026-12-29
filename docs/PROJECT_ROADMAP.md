@@ -13,18 +13,17 @@ This roadmap tracks completed milestones, current work in progress, and planned 
 - [x] **Interactive Voice Studio & Command Parser:** `Sarvam Saaras v4` speech-to-text recording (plus Web Speech fallback), deterministic 8-language command recognition, grounded follow-up Q&A (`sarvam-105b`), real-time `AudioContext` waveform visualizer, and touch command alternatives.
 - [x] **Station Notice Reader:** `PDF`/`JPG`/`PNG`/`WebP` railway notice extraction (`Gemini Document Reader` + `Sarvam Document AI` job submission), key bullet points, and translated audio playback.
 - [x] **Privacy-First Cloud Persistence:** Google Auth + Cloud Firestore `/users`, `/scans`, and `/feedback` collections with `firestore.rules` enforcing verified-email owner isolation, immutable history/feedback logs, and zero raw image storage.
-- [x] **Home Screen Editorial Redesign:** Warm Ivory (`#FBF7F0`), Emerald (`#0F5C4A`), Antique Gold (`#8A6420`), and Champagne (`#F1E4C9`) visual system applied to the app shell and `HomeView.tsx`, paired with global `Pause animations` control and persistent `SarvamVoiceDock`.
-- [x] **Automated Unit Tests (`14/14`):** `movesightLogic.test.ts`, `imagePreprocessing.test.ts`, and `server/rateLimit.test.ts`.
+- [x] **Home & Interior Ivory/Emerald Theme Consistency:** Unified Warm Ivory (`#FBF7F0`), Emerald (`#0F5C4A`), Antique Gold (`#8A6420`), and Champagne (`#F1E4C9`) light theme across the shell and all interior views (`TransitPageHeader.tsx`, `DashboardView`, `ScanCameraView`, `ImageUploadView`, `ResultsView`, `VoiceAssistantView`, `NoticeReaderView`, `HistoryView`, `SettingsView`, `AboutView`, `LanguageCentreView`).
+- [x] **Path Alert Mode:** Continuous/single-frame walking hazard detection (`POST /api/path-alert/analyze`) with priority alerts, 5s cooldown, zero saved frames, and cane safety rules.
+- [x] **Automated Unit Tests (`21/21`):** `movesightLogic.test.ts`, `imagePreprocessing.test.ts`, `pathAlertLogic.test.ts`, `fontLoader.test.ts`, and `server/rateLimit.test.ts`.
+- [x] **Synced `firebase-blueprint.json`, Live Screenshots & Hosted URL:** Blueprint enums aligned with `firestore.rules`, live UI screenshots committed under `docs/screenshots/`, and zero-overflow responsive verified across `320px`–`1280px` viewports.
 - [x] **15-Second Narrated Walkthrough Video:** Embedded in `HomeView.tsx` and `AboutView.tsx` (`src/assets/videos/movesight_demo_15s.mp4`).
 
 ---
 
-## 2. In Progress / Immediate Polish Queue
+## 2. Remaining Hardware Verification Queue
 
-- [ ] **Complete Ivory/Emerald Theme Consistency Across Remaining Views:** Update `TransitPageHeader.tsx` and interior view dark-navy fragments (`#060919`/`#0B1026` inside `DashboardView`, `ScanCameraView`, `ImageUploadView`, `ResultsView`, `VoiceAssistantView`, `NoticeReaderView`, `HistoryView`, `SettingsView`, `AboutView`, `LanguageCentreView`) to match the approved warm Ivory light theme, and update the `SettingsView.tsx` High-Contrast Boost description (*"Deepens the navy backdrop..."*).
-- [ ] **Sync `firebase-blueprint.json` Metadata:** Align `firebase-blueprint.json` enums (`language`, `targetLanguage`, `feedback.category`) with the already-deployed `firestore.rules` (8 languages, 7 feedback categories).
-- [ ] **Capture Real UI Screenshots & Publish Hosted Demo URL:** Populate `docs/screenshots/` for the GitHub README and verify live public deployment URL.
-- [ ] **Physical Mobile & Assistive Tech Field Testing:** Complete TalkBack/VoiceOver, rear-camera station lighting, and live microphone STT tests across all 8 languages.
+- [ ] **Physical Mobile & Assistive Tech Field Testing:** Complete live TalkBack/VoiceOver, outdoor rear-camera station lighting, and live noisy-concourse microphone STT tests across all 8 languages.
 
 ---
 

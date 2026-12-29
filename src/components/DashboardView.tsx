@@ -124,7 +124,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span
                   className={`inline-flex h-11 w-11 items-center justify-center rounded-xl ${
                     action.accent
-                      ? 'bg-[#0B1026]/15 text-[var(--ms-accent-ink)]'
+                      ? 'bg-white/15 text-[var(--ms-accent-ink)]'
                       : 'border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-teal)]'
                   }`}
                 >

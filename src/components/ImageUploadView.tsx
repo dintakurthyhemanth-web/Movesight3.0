@@ -168,15 +168,15 @@ export function ImageUploadView({
         description="Upload a clear photo of any station sign, exit arrow, warning board, or direction display (JPG, PNG, or WebP up to 8 MB)."
         artwork={TRANSIT_ARTWORKS.transitTerminalNight}
         rightSlot={
-          <div className="flex items-center gap-2.5">
-            <label htmlFor="upload-language" className="text-sm font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2.5">
+            <label htmlFor="upload-language" className="text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap">
               Spoken language
             </label>
             <select
               id="upload-language"
               value={language}
               onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-              className={`min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2 text-sm font-semibold text-[var(--ms-ink)] ${getLanguageOption(language).fontClass}`}
+              className={`min-h-[48px] w-full max-w-full rounded-xl border border-[#8A6420]/35 bg-white px-3.5 py-2 text-sm font-semibold text-[var(--ms-ink)] shadow-xs sm:w-auto ${getLanguageOption(language).fontClass}`}
             >
               {SUPPORTED_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -268,22 +268,22 @@ export function ImageUploadView({
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="relative overflow-hidden rounded-2xl border border-[var(--ms-border)] bg-[#060919]">
+            <div className="relative overflow-hidden rounded-2xl border border-[var(--ms-border)] bg-[#FBF7F0]">
               <img
                 src={previewUrl}
                 alt={`Preview of uploaded file ${fileName}`}
                 className="max-h-[420px] w-full object-contain"
               />
               {isAnalyzing && (
-                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0B1026]/55">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#FBF7F0]/60">
                   <div className="ms-shimmer absolute inset-0" />
-                  <div className="ms-scan-beam absolute inset-x-4 h-[3px] rounded-full bg-[var(--ms-accent)] shadow-[0_0_16px_rgba(245,158,11,0.95)]" />
+                  <div className="ms-scan-beam absolute inset-x-4 h-[3px] rounded-full bg-[var(--ms-accent)]" />
                 </div>
               )}
             </div>
 
             {(preprocessingNote || qualityWarning) && (
-              <div className="space-y-2 rounded-xl border border-[var(--ms-border)] bg-[#060919]/80 px-4 py-3">
+              <div className="space-y-2 rounded-xl border border-[#8A6420]/25 bg-[#F1E4C9]/55 px-4 py-3">
                 {preprocessingNote && (
                   <p className="flex items-center gap-2 text-xs font-medium text-[var(--ms-teal)]">
                     <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -292,7 +292,7 @@ export function ImageUploadView({
                 )}
                 {qualityWarning && (
                   <p role="status" className="flex items-start gap-2 text-xs font-medium text-[var(--ms-warn-ink)]">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ms-accent)]" aria-hidden="true" />
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6B4C14]" aria-hidden="true" />
                     <span>{qualityWarning}</span>
                   </p>
                 )}
@@ -350,7 +350,7 @@ export function ImageUploadView({
               type="button"
               disabled={isAnalyzing}
               onClick={() => (previewUrl ? handleAnalyzeClick() : onRetry?.())}
-              className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-[#0B1026]/80 px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] disabled:opacity-60"
+              className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--ms-danger-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] disabled:opacity-60"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Retry Analysis

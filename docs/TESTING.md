@@ -4,19 +4,21 @@ This document summarizes all automated tests, live API checks, browser verificat
 
 ---
 
-## 1. Automated Unit Tests (`14 / 14 Passing`)
+## 1. Automated Unit Tests (`21 / 21 Passing`)
 
 Command:
 
 ```bash
-npx --yes tsx --test src/utils/movesightLogic.test.ts src/utils/imagePreprocessing.test.ts server/rateLimit.test.ts
+npx --yes tsx --test src/utils/movesightLogic.test.ts src/utils/imagePreprocessing.test.ts src/utils/pathAlertLogic.test.ts src/utils/fontLoader.test.ts server/rateLimit.test.ts
 ```
 
 | Test Suite | Tests Covered | Result |
 | --- | --- | --- |
-| `server/rateLimit.test.ts` | Sliding/fixed-window request allowance up to threshold, `429` blocking, window reset behavior | **1 / 1 Pass** |
+| `server/rateLimit.test.ts` | Fixed-window request allowance up to threshold, `429` blocking, window reset behavior | **1 / 1 Pass** |
+| `src/utils/fontLoader.test.ts` | Dynamic Noto font loading configuration on language selection without unnecessary base stylesheets | **2 / 2 Pass** |
 | `src/utils/imagePreprocessing.test.ts` | `computeResizeDimensions` capping (`<=1600px`), `analyzeRgbaImageMetrics` dark/blank vs crisp sign detection, `applyContrastStretchToRgba` luminance normalization | **3 / 3 Pass** |
 | `src/utils/movesightLogic.test.ts` | `shouldRejectAsUnclear` uncertainty gate, `parseVoiceCommand` across 8 languages & navigation intents, `nextLanguage` cycling, `detectLanguageFromText` Indian script classification, `isSupportedSpeaker` (7 Bulbul v3 speakers), `retrieveTransitKnowledge` RAG scoring, `validateUploadMetadata`, `buildSafetyNote`, Firestore sanitization boundaries, magic-byte image header validation (`validateImageBufferSignature`), `stripMarkdownForSpeech` | **10 / 10 Pass** |
+| `src/utils/pathAlertLogic.test.ts` | Hazard category normalization, high-risk priority ordering (drains/holes/vehicles first), safe English & Indic alert sentences, 5s repeat cooldown | **5 / 5 Pass** |
 
 ---
 
@@ -66,9 +68,11 @@ Tested against `POST /api/scan/analyze` and `POST /api/tts` in the live runtime:
 
 The following items cannot be fully automated in a headless container and should be verified on physical devices before final hackathon submission:
 
+- [x] **Multi-Viewport Responsive Browser Check:** Verified `0` horizontal overflow, `0` clipped controls, `0` footer/dock overlaps, and `0` console errors in Playwright across `320×640`, `360×800`, `768×1024`, `1024×768`, `1280×800`, and `Large Text Mode`.
+- [x] **End-to-End Live API & UI Flows:** Verified sample platform sign scan, warning image upload, Hindi translation (`Mayura v1`), `Bulbul v3` 24 kHz WAV synthesis + `Stop`, Station Notice Reader, Voice Q&A (`Sarvam 105B`), blank-frame rejection (`isUnclear: true`), and `Path Alert` priority output.
+- [x] **Live UI Screenshots Captured:** Saved in `docs/screenshots/` (`home.png`, `scanner.png`, `results.png`, `languages.png`, `audio-playback.png`, `notice-reader.png`).
 - [ ] **Real Mobile Camera Capture:** Test rear `environment` camera on Android Chrome and iOS Safari under bright station sunlight, night concourse glare, and motion blur.
 - [ ] **Physical Microphone STT (`Sarvam Saaras v4`):** Test live microphone recording in Voice Studio across noisy environments and regional accents in all 8 languages.
 - [ ] **Physical Indic Script Station Sign OCR:** Test physical station signboards printed in Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, and Marathi scripts.
 - [ ] **Native Screen Readers:** Full sweep with Android **TalkBack** and iOS **VoiceOver** across all 11 views, including `Pause animations`, `Large Text Mode`, and `High-Contrast Boost`.
 - [ ] **Live Google Sign-In & Firestore Rules:** Verify interactive Google popup auth, consent toggle persistence, scan record creation/deletion, and 7-category feedback submission against project `subtle-coral-mdrm3`.
-- [ ] **Capture Live UI Screenshots:** Save real screenshots to `docs/screenshots/` (`home.png`, `scanner.png`, `results.png`, `languages.png`, `audio-playback.png`, `notice-reader.png`).

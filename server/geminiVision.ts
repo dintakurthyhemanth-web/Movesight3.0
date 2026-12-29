@@ -300,7 +300,7 @@ export async function translateTextWithGemini(
   const interaction = await ai.interactions.create({
     model: PRIMARY_MODEL,
     store: false,
-    system_instruction: `Translate the user's accessibility instruction accurately into natural, easy-to-hear ${langName}. Preserve all numbers, train numbers, gate letters, and platform numbers accurately. Return only the translated sentence(s).`,
+    system_instruction: `Translate the user's accessibility warning accurately into natural, concise ${langName}. Preserve all numbers, train numbers, gate letters, and platform numbers. Never translate "ahead" as "move forward" or "walk ahead"; always treat "ahead" as a location in front of the user. Examples for Hindi: "Caution. Banana peel ahead, centre." -> "सावधान। सामने, बीच में केले का छिलका है।", "Caution. Open drain ahead, left." -> "सावधान। सामने, बाईं ओर खुला नाला है।". Return only the translated sentence(s).`,
     input: text.trim().slice(0, 1800),
     generation_config: {
       thinking_level: 'minimal',
@@ -417,3 +417,147 @@ export async function extractStationNoticeWithGemini(
     summaryTranslated: parsed.summaryTranslated?.trim() || undefined,
   };
 }
+
+export interface RawPathHazardDetection {
+  imageTooUnclear: boolean;
+  unclearReason: string;
+  hazards: Array<{
+    hazardType: string;
+    category: 'surface' | 'slip_trip' | 'obstacle';
+    position: 'left' | 'centre' | 'right';
+    urgency: 'high' | 'medium';
+    confidence: ConfidenceLevel;
+  }>;
+  visionProvider: string;
+}
+
+/**
+ * Detects walking path hazards from a transient camera frame without storing images.
+ * Focuses on surface drop-offs/moisture, small slip/trip items, and corridor obstacles.
+ */
+export async function detectPathHazardsWithVision(
+  base64Data: string,
+  mimeType: string
+): Promise<RawPathHazardDetection> {
+  const ai = getGeminiClient();
+
+  const systemInstruction = [
+    'You are the computer vision hazard detector for MoveSight Path Alert, assisting a blind or visually impaired pedestrian.',
+    'Inspect the forward ground and walking corridor carefully, including small items on the ground and dim lighting.',
+    'Detect ONLY hazards clearly visible in the image; never invent unseen hazards. For a clean, unobstructed paved path or sidewalk with normal expansion joints or neat lawn edges, return hazards=[] and imageTooUnclear=false.',
+    'Set imageTooUnclear=true ONLY if severe blur, pitch darkness, lens occlusion, or extreme glare prevents inspecting the ground (not merely dim lighting if steps, holes, or objects remain visible).',
+    'Classify every real hazard into one of three categories using the closest canonical hazardType:',
+    '1) "surface": "pothole", "broken road", "uneven road", "open drain", "manhole", "drop-off", "steps", "kerb", "water", "mud", "loose gravel".',
+    '2) "slip_trip": "banana peel", "litter", "stones", "wires" (including loose cables, hoses, or cords on the ground).',
+    '3) "obstacle": "pole" (bollard, utility pole, post), "barrier" (barricade, fence, cone), "parked vehicle", "animal", "people", "low branch" (overhanging/fallen branches), or report any other path blocker strictly as "obstacle".',
+    'For each hazard provide horizontal position ("left", "centre", or "right"), urgency ("high" for open drains, holes, drop-offs, steps, vehicles, or immediate centre-path blockers; "medium" for smaller/edge hazards), and confidence ("high", "medium", or "low").',
+    'If an object or surface anomaly looks uncertain or ambiguous, include it with confidence="low" rather than guessing its identity.',
+  ].join(' ');
+
+  const interaction = await ai.interactions.create({
+    model: PRIMARY_MODEL,
+    store: false,
+    system_instruction: systemInstruction,
+    input: [
+      {
+        type: 'image',
+        mime_type: mimeType,
+        data: base64Data,
+      },
+      {
+        type: 'text',
+        text: 'Identify any surface hazards, slip/trip items (including small objects like banana peel, wires, stones, litter), or walking corridor obstacles in this camera frame. Return JSON only.',
+      },
+    ],
+    generation_config: {
+      thinking_level: 'minimal',
+    },
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: {
+        type: 'object',
+        properties: {
+          imageTooUnclear: {
+            type: 'boolean',
+            description: 'True only if blur, darkness, glare, or occlusion makes the walking path impossible to inspect.',
+          },
+          unclearReason: {
+            type: 'string',
+            description: 'Short explanation when imageTooUnclear is true, otherwise empty string.',
+          },
+          hazards: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                hazardType: {
+                  type: 'string',
+                  description: 'Specific hazard name such as "open drain", "pothole", "banana peel", "wires", "parked vehicle", "steps", or "obstacle".',
+                },
+                category: {
+                  type: 'string',
+                  enum: ['surface', 'slip_trip', 'obstacle'],
+                },
+                position: {
+                  type: 'string',
+                  enum: ['left', 'centre', 'right'],
+                },
+                urgency: {
+                  type: 'string',
+                  enum: ['high', 'medium'],
+                },
+                confidence: {
+                  type: 'string',
+                  enum: ['high', 'medium', 'low'],
+                },
+              },
+              required: ['hazardType', 'category', 'position', 'urgency', 'confidence'],
+            },
+          },
+        },
+        required: ['imageTooUnclear', 'unclearReason', 'hazards'],
+      },
+    },
+  });
+
+  const rawJson = interaction.output_text?.trim() || '{}';
+  let parsed: Partial<{
+    imageTooUnclear: boolean;
+    unclearReason: string;
+    hazards: Array<{
+      hazardType?: string;
+      category?: string;
+      position?: string;
+      urgency?: string;
+      confidence?: string;
+    }>;
+  }>;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('Path Alert vision detector returned malformed JSON.');
+  }
+
+  const hazards = Array.isArray(parsed.hazards)
+    ? parsed.hazards.slice(0, 10).map((item) => ({
+        hazardType: String(item.hazardType ?? 'obstacle').trim(),
+        category: (item.category === 'surface' || item.category === 'slip_trip'
+          ? item.category
+          : 'obstacle') as 'surface' | 'slip_trip' | 'obstacle',
+        position: (item.position === 'left' || item.position === 'right'
+          ? item.position
+          : 'centre') as 'left' | 'centre' | 'right',
+        urgency: (item.urgency === 'high' ? 'high' : 'medium') as 'high' | 'medium',
+        confidence: normalizeConfidence(item.confidence),
+      }))
+    : [];
+
+  return {
+    imageTooUnclear: Boolean(parsed.imageTooUnclear),
+    unclearReason: String(parsed.unclearReason ?? '').trim().slice(0, 240),
+    hazards,
+    visionProvider: 'Gemini Vision Path Detector (Flash Lite)',
+  };
+}
+

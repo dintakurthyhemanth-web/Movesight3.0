@@ -183,7 +183,7 @@ export function ResultsView({
               <button
                 type="button"
                 onClick={onUploadAnother}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-[#0B1026]/80 px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)]"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--ms-danger-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
               >
                 <Upload className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
                 Upload Photo
@@ -213,7 +213,7 @@ export function ResultsView({
             </h2>
 
             {/* 8-language selector */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
               <label htmlFor="result-language-select" className="text-xs font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
                 Language
               </label>
@@ -222,7 +222,7 @@ export function ResultsView({
                 value={result.targetLanguage}
                 disabled={isTranslating}
                 onChange={(e) => onTranslateTo(e.target.value as LanguageCode)}
-                className={`min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-2 text-sm font-semibold text-[var(--ms-ink)] ${langOption.fontClass}`}
+                className={`min-h-[48px] w-full max-w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3 py-2 text-sm font-semibold text-[var(--ms-ink)] sm:w-auto ${langOption.fontClass}`}
               >
                 {SUPPORTED_LANGUAGES.map((opt) => (
                   <option key={opt.code} value={opt.code}>
@@ -396,7 +396,7 @@ export function ResultsView({
           </h2>
 
           {previewUrl && (
-            <div className="overflow-hidden rounded-xl border border-[var(--ms-border)] bg-[#060919]">
+            <div className="overflow-hidden rounded-xl border border-[var(--ms-border)] bg-[#FBF7F0]">
               <img
                 src={previewUrl}
                 alt="Analyzed station sign photograph"
