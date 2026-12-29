@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALL_LANGUAGE_CODES,
+  PHASE1_SIGN_SYMBOL_TYPES,
   buildSafetyNote,
   clampSpeechRate,
   detectLanguageFromText,
   formatProviderSummary,
+  getSignSymbolLabel,
   isSupportedLanguageCode,
   isSupportedSpeaker,
   nextLanguage,
   normalizeCategory,
+  normalizeSignSymbolType,
   parseVoiceCommand,
   sanitizeStringList,
   shouldRejectAsUnclear,
@@ -18,6 +21,7 @@ import {
   validateImageBufferSignature,
   validateUploadMetadata,
 } from './movesightLogic';
+import { UI_STRINGS } from '../data/uiStrings';
 import { retrieveTransitKnowledge } from '../data/transitKnowledge';
 
 test('shouldRejectAsUnclear rejects unreadable, low confidence, or empty extractions', () => {
@@ -43,7 +47,7 @@ test('shouldRejectAsUnclear rejects unreadable, low confidence, or empty extract
   );
 });
 
-test('parseVoiceCommand recognises all 8 languages and MoveSight 2.0 navigation intents', () => {
+test('parseVoiceCommand recognises Phase 1 languages (EN, TE, HI) and MoveSight 2.0 navigation intents', () => {
   assert.equal(parseVoiceCommand('Repeat please').intent, 'repeat');
   assert.equal(parseVoiceCommand('Explain again').intent, 'explain');
   assert.equal(parseVoiceCommand('Read the result').intent, 'read_result');
@@ -52,11 +56,7 @@ test('parseVoiceCommand recognises all 8 languages and MoveSight 2.0 navigation 
   assert.equal(parseVoiceCommand('Switch to Telugu').language, 'te-IN');
   assert.equal(parseVoiceCommand('हिन्दी में बोलो').language, 'hi-IN');
   assert.equal(parseVoiceCommand('తెలుగు').language, 'te-IN');
-  assert.equal(parseVoiceCommand('தமிழ்').language, 'ta-IN');
-  assert.equal(parseVoiceCommand('ಕನ್ನಡ').language, 'kn-IN');
-  assert.equal(parseVoiceCommand('മലയാളം').language, 'ml-IN');
-  assert.equal(parseVoiceCommand('বাংলা').language, 'bn-IN');
-  assert.equal(parseVoiceCommand('मराठी').language, 'mr-IN');
+  assert.equal(parseVoiceCommand('Open emergency help').intent, 'navigate_emergency');
   assert.equal(parseVoiceCommand('Open dashboard').intent, 'navigate_dashboard');
   assert.equal(parseVoiceCommand('Open language centre').intent, 'navigate_languages');
   assert.equal(parseVoiceCommand('Open about').intent, 'navigate_about');
@@ -65,7 +65,7 @@ test('parseVoiceCommand recognises all 8 languages and MoveSight 2.0 navigation 
   assert.equal(parseVoiceCommand('   ').intent, 'unknown');
 });
 
-test('nextLanguage cycles cleanly across all 8 supported Indian languages', () => {
+test('nextLanguage cycles cleanly across Phase 1 languages (English, Telugu, Hindi)', () => {
   let cursor = ALL_LANGUAGE_CODES[0];
   const seen: string[] = [cursor];
   for (let i = 0; i < ALL_LANGUAGE_CODES.length; i += 1) {
@@ -73,21 +73,34 @@ test('nextLanguage cycles cleanly across all 8 supported Indian languages', () =
     seen.push(cursor);
   }
   assert.equal(seen[0], seen[seen.length - 1]);
-  assert.equal(new Set(seen.slice(0, -1)).size, 8);
-  assert.equal(isSupportedLanguageCode('ta-IN'), true);
+  assert.equal(new Set(seen.slice(0, -1)).size, 3);
+  assert.equal(isSupportedLanguageCode('en-IN'), true);
+  assert.equal(isSupportedLanguageCode('te-IN'), true);
+  assert.equal(isSupportedLanguageCode('hi-IN'), true);
   assert.equal(isSupportedLanguageCode('xx-YY'), false);
 });
 
-test('detectLanguageFromText distinguishes regional Indian scripts', () => {
+test('detectLanguageFromText distinguishes English, Telugu, and Hindi scripts', () => {
   assert.equal(detectLanguageFromText('Platform 3'), 'en-IN');
   assert.equal(detectLanguageFromText('ప్లాట్‌ఫారమ్ 3'), 'te-IN');
   assert.equal(detectLanguageFromText('प्लेटफॉर्म 3 पर जाएं'), 'hi-IN');
-  assert.equal(detectLanguageFromText('मराठी पाटी आहे'), 'mr-IN');
-  assert.equal(detectLanguageFromText('நடைமேடை 3'), 'ta-IN');
-  assert.equal(detectLanguageFromText('ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ 3'), 'kn-IN');
-  assert.equal(detectLanguageFromText('പ്ലാറ്റ്ഫോം 3'), 'ml-IN');
-  assert.equal(detectLanguageFromText('প্ল্যাটফর্ম ৩'), 'bn-IN');
   assert.equal(detectLanguageFromText('1234'), null);
+});
+
+test('Phase 1 sign symbol types normalize aliases and UI_STRINGS covers EN/TE/HI', () => {
+  assert.equal(PHASE1_SIGN_SYMBOL_TYPES.length, 14);
+  assert.equal(normalizeSignSymbolType('Way Out'), 'exit');
+  assert.equal(normalizeSignSymbolType('elevator'), 'lift');
+  assert.equal(normalizeSignSymbolType('Staff Only'), 'restricted_area');
+  assert.equal(getSignSymbolLabel('emergency_exit'), 'Emergency Exit');
+
+  for (const code of ALL_LANGUAGE_CODES) {
+    const bundle = UI_STRINGS[code];
+    assert.ok(bundle.home.scanSignTitle.trim().length > 0);
+    assert.ok(bundle.notice.disclaimerBanner.trim().length > 0);
+    assert.ok(bundle.emergency.pageTitle.trim().length > 0);
+    assert.ok(bundle.safetyModal.caneRule.trim().length > 0);
+  }
 });
 
 test('isSupportedSpeaker validates verified lowercase Bulbul v3 speakers', () => {

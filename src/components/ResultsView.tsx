@@ -18,12 +18,14 @@ import {
   Upload,
 } from 'lucide-react';
 import { VoiceWaveform } from './VoiceWaveform';
+import { getUiStrings } from '../data/uiStrings';
 import {
   SUPPORTED_LANGUAGES,
   formatProviderSummary,
   getCategoryLabel,
   getConfidenceLabel,
   getLanguageOption,
+  getSignSymbolLabel,
 } from '../utils/movesightLogic';
 import type {
   FeedbackCategory,
@@ -126,31 +128,32 @@ export function ResultsView({
 
   const activeInstruction =
     result.targetLanguage === 'en-IN' ? result.instructionEn : result.instructionTranslated;
+  const ui = getUiStrings(result.targetLanguage);
   const langOption = getLanguageOption(result.targetLanguage);
   const categoryLabel = getCategoryLabel(result.extraction.category);
   const confidenceLabel = getConfidenceLabel(result.extraction.confidence);
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className={`space-y-6 pb-10 ${langOption.fontClass}`}>
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm font-medium text-[var(--ms-teal)]">
+          <p className="text-sm font-semibold text-[var(--ms-teal)]">
             {categoryLabel}
             <span aria-hidden="true"> · </span>
             <span className="text-[var(--ms-ink-muted)]">{confidenceLabel}</span>
           </p>
           <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[var(--ms-ink)]">
-            {result.isUnclear ? 'Please recapture this sign' : 'Results and Instructions'}
+            {result.isUnclear ? ui.results.unclearTitle : ui.results.title}
           </h1>
         </div>
 
         <button
           type="button"
           onClick={onScanAgain}
-          className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-2 self-start rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)] sm:self-auto"
+          className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 self-start rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-2.5 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)] sm:self-auto"
         >
           <Camera className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
-          Scan Another Sign
+          {ui.results.retakeButton}
         </button>
       </div>
 
@@ -163,30 +166,27 @@ export function ResultsView({
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
             <div className="space-y-1">
-              <h2 className="text-base font-bold">Could not recognise confidently</h2>
-              <p className="text-sm leading-relaxed">
-                MoveSight never guesses unreadable text, platform numbers, or directions. Hold the
-                camera steady in better light and capture again, or upload a clearer photo.
-              </p>
+              <h2 className="text-base font-bold">{ui.results.unclearTitle}</h2>
+              <p className="text-sm leading-relaxed">{ui.results.unclearBanner}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
             <button
               type="button"
               onClick={onScanAgain}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-sm font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
+              className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-5 py-2 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
             >
               <Camera className="h-4 w-4" aria-hidden="true" />
-              Retake Photo
+              {ui.results.retakeButton}
             </button>
             {onUploadAnother && (
               <button
                 type="button"
                 onClick={onUploadAnother}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--ms-danger-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
+                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-danger-border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--ms-danger-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
               >
                 <Upload className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
-                Upload Photo
+                {ui.scan.uploadInstead}
               </button>
             )}
           </div>
@@ -195,12 +195,12 @@ export function ResultsView({
         <div className="flex items-start gap-3 rounded-2xl border border-[var(--ms-ok-border)] bg-[var(--ms-ok-bg)] p-4 text-[var(--ms-ok-ink)]">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <p className="text-sm font-medium">
-            Recognised with {confidenceLabel.toLowerCase()}. Read the spoken guidance below and verify with station announcements.
+            {confidenceLabel} — {result.safetyNote}
           </p>
         </div>
       )}
 
-      {/* Main Split: Spoken Instruction + Original Captured Evidence */}
+      {/* Main Split: Spoken Instruction First + Original Captured Evidence */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Spoken Instruction Card */}
         <section
@@ -209,13 +209,13 @@ export function ResultsView({
         >
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <h2 id="spoken-instruction-heading" className="text-xl font-bold text-[var(--ms-ink)]">
-              Spoken instruction ({langOption.label})
+              {ui.results.title} ({langOption.nativeLabel})
             </h2>
 
-            {/* 8-language selector */}
+            {/* 3-language selector */}
             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
               <label htmlFor="result-language-select" className="text-xs font-medium text-[var(--ms-ink-muted)] whitespace-nowrap">
-                Language
+                {ui.results.translateLabel}
               </label>
               <select
                 id="result-language-select"
@@ -235,7 +235,7 @@ export function ResultsView({
 
           <div
             aria-live="polite"
-            className={`min-h-[96px] rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-5 text-lg font-medium leading-relaxed text-[var(--ms-ink)] sm:text-xl ${langOption.fontClass}`}
+            className={`min-h-[96px] rounded-2xl border-2 border-[var(--ms-accent)]/30 bg-[var(--ms-canvas)] p-5 text-[1.25rem] font-semibold leading-relaxed text-[var(--ms-ink)] sm:text-[1.375rem] ${langOption.fontClass}`}
           >
             {isTranslating ? (
               <span className="inline-flex items-center gap-2 text-[var(--ms-ink-muted)]">
@@ -254,19 +254,19 @@ export function ResultsView({
               disabled={isTranslating}
               aria-busy={speechPhase === 'synthesizing'}
               onClick={() => onSpeak(activeInstruction, result.targetLanguage)}
-              className="ms-btn-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+              className="ms-btn-press inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
             >
               <Play className="h-5 w-5" aria-hidden="true" />
-              {isSpeaking ? 'Replay Audio' : 'Read Aloud'}
+              {isSpeaking ? ui.results.repeatButton : ui.results.readAloudButton}
             </button>
 
             <button
               type="button"
               onClick={onStopSpeech}
-              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)]"
+              className="ms-btn-press inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)]"
             >
               <Square className="h-4 w-4" aria-hidden="true" />
-              Stop
+              {ui.results.stopButton}
             </button>
 
             {!result.isUnclear && (
@@ -274,14 +274,14 @@ export function ResultsView({
                 type="button"
                 disabled={isExplaining}
                 onClick={onExplainAgain}
-                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)] disabled:opacity-60"
+                className="ms-btn-press inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-muted)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-teal)] disabled:opacity-60"
               >
                 {isExplaining ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
                   <RotateCcw className="h-4 w-4 text-[var(--ms-teal)]" aria-hidden="true" />
                 )}
-                Explain Again
+                {ui.results.explainAgainButton}
               </button>
             )}
           </div>
@@ -408,7 +408,7 @@ export function ResultsView({
 
           <div className="space-y-3 text-sm">
             <div>
-              <h3 className="font-semibold text-[var(--ms-ink-muted)]">Exact extracted text</h3>
+              <h3 className="font-semibold text-[var(--ms-ink-muted)]">{ui.results.ocrTextHeading}</h3>
               <p className="mt-1 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] p-3 font-mono text-sm text-[var(--ms-ink)]">
                 {result.extraction.originalText || 'No legible text detected'}
               </p>
@@ -425,7 +425,7 @@ export function ResultsView({
 
             {result.extraction.arrows.length > 0 && (
               <div>
-                <h3 className="font-semibold text-[var(--ms-ink-muted)]">Directional arrows</h3>
+                <h3 className="font-semibold text-[var(--ms-ink-muted)]">{ui.results.arrowsHeading}</h3>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[var(--ms-ink)]">
                   {result.extraction.arrows.map((arrow, idx) => {
                     const low = arrow.toLowerCase();
@@ -457,18 +457,33 @@ export function ResultsView({
               </div>
             )}
 
-            {result.extraction.symbols.length > 0 && (
-              <div>
-                <h3 className="font-semibold text-[var(--ms-ink-muted)]">Recognised symbols</h3>
-                <p className="mt-1 text-[var(--ms-ink)]">
-                  {result.extraction.symbols.join(' · ')}
-                </p>
+            {((result.extraction.detectedSignTypes && result.extraction.detectedSignTypes.length > 0) ||
+              result.extraction.symbols.length > 0) && (
+              <div className="space-y-1.5">
+                <h3 className="font-semibold text-[var(--ms-ink-muted)]">{ui.results.symbolsHeading}</h3>
+                {result.extraction.detectedSignTypes && result.extraction.detectedSignTypes.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {result.extraction.detectedSignTypes.map((sym) => (
+                      <span
+                        key={sym}
+                        className="rounded-lg border border-[var(--ms-accent)]/30 bg-[#ECF5F2] px-2.5 py-1 text-xs font-semibold text-[var(--ms-accent)]"
+                      >
+                        {getSignSymbolLabel(sym)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {result.extraction.symbols.length > 0 && (
+                  <p className="text-[var(--ms-ink)]">
+                    {result.extraction.symbols.join(' · ')}
+                  </p>
+                )}
               </div>
             )}
 
             {result.targetLanguage !== 'en-IN' && (
               <div>
-                <h3 className="font-semibold text-[var(--ms-ink-muted)]">English interpretation</h3>
+                <h3 className="font-semibold text-[var(--ms-ink-muted)]">{ui.results.englishHeading}</h3>
                 <p className="mt-1 leading-relaxed text-[var(--ms-ink)]">
                   {result.instructionEn}
                 </p>
@@ -499,6 +514,11 @@ export function ResultsView({
               <p className="mt-1 text-xs leading-relaxed text-[var(--ms-ink-muted)]">
                 {formatProviderSummary(result.providers)}
               </p>
+              {(result.extraction.ocrProvider || result.extraction.symbolProvider) && (
+                <p className="mt-1 text-xs text-[var(--ms-ink-muted)]">
+                  OCR: {result.extraction.ocrProvider || 'Vision OCR'} · Symbols: {result.extraction.symbolProvider || 'Symbol Vision'}
+                </p>
+              )}
               {result.preprocessingNote && (
                 <p className="mt-1 text-xs text-[var(--ms-teal)]">
                   Preprocessing: {result.preprocessingNote}

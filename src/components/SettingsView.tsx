@@ -3,6 +3,7 @@ import { CheckCircle2, LogIn, LogOut, MessageSquare, Volume2 } from 'lucide-reac
 import { TransitPageHeader } from './TransitPageHeader';
 import { VoiceWaveform } from './VoiceWaveform';
 import { TRANSIT_ARTWORKS } from '../data/sampleAssets';
+import { getUiStrings } from '../data/uiStrings';
 import { BULBUL_SPEAKERS, SUPPORTED_LANGUAGES, getLanguageOption } from '../utils/movesightLogic';
 import type {
   BackendCapabilities,
@@ -63,12 +64,15 @@ export function SettingsView({
     }
   };
 
+  const ui = getUiStrings(preferences.language);
+  const langOpt = getLanguageOption(preferences.language);
+
   return (
-    <div className="space-y-8 pb-10">
+    <div className={`space-y-8 pb-10 ${langOpt.fontClass}`}>
       <TransitPageHeader
         kicker="Audio, Accessibility & Account"
-        title="Settings"
-        description="Customize language, speech speed, contrast, and text size to match your comfort and lighting environment."
+        title={ui.settings.pageTitle}
+        description={ui.settings.pageDescription}
         artwork={TRANSIT_ARTWORKS.transitTerminalNight}
       />
 
@@ -79,13 +83,13 @@ export function SettingsView({
 
           <div className="space-y-2">
             <label htmlFor="pref-language" className="block text-sm font-semibold text-[var(--ms-ink)]">
-              Default language
+              {ui.settings.languageLabel}
             </label>
             <select
               id="pref-language"
               value={preferences.language}
               onChange={(e) => onUpdatePreferences({ language: e.target.value as LanguageCode })}
-              className={`min-h-[48px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2.5 text-base font-medium text-[var(--ms-ink)] ${getLanguageOption(preferences.language).fontClass}`}
+              className={`min-h-[48px] w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-3.5 py-2.5 text-base font-medium text-[var(--ms-ink)] ${langOpt.fontClass}`}
             >
               {SUPPORTED_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -97,7 +101,7 @@ export function SettingsView({
 
           <div className="space-y-2">
             <label htmlFor="pref-speaker" className="block text-sm font-semibold text-[var(--ms-ink)]">
-              Sarvam Bulbul v3 voice speaker
+              {ui.settings.speakerLabel}
             </label>
             <select
               id="pref-speaker"
@@ -118,7 +122,7 @@ export function SettingsView({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="pref-speed" className="text-sm font-semibold text-[var(--ms-ink)]">
-                Speech speed
+                {ui.settings.speedLabel}
               </label>
               <span className="font-mono text-sm tabular-nums text-[var(--ms-accent)]">
                 {preferences.speechRate.toFixed(1)}×
@@ -138,81 +142,132 @@ export function SettingsView({
               <button
                 type="button"
                 onClick={onTestVoice}
-                className="ms-btn-press inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-sm font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
+                className="ms-btn-press inline-flex min-h-[52px] items-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-4 py-2 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
               >
                 <Volume2 className="h-4 w-4 text-[var(--ms-accent)]" aria-hidden="true" />
-                Test Sarvam Voice Speed
+                {ui.settings.testVoiceBtn}
               </button>
               <VoiceWaveform active={speechPhase === 'speaking'} bars={10} size="sm" />
             </div>
           </div>
 
           <div className="space-y-3 border-t border-[var(--ms-border)] pt-4">
-            <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4">
+            <label className="flex min-h-[56px] cursor-pointer items-center justify-between gap-4">
               <div>
                 <span className="block text-base font-semibold text-[var(--ms-ink)]">
-                  Auto-speak results
+                  {ui.settings.voiceEnabledLabel}
                 </span>
                 <span className="block text-sm text-[var(--ms-ink-muted)]">
-                  Automatically read recognised instructions aloud after analysis.
+                  {ui.settings.voiceEnabledDesc}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={preferences.voiceEnabled}
+                onChange={(e) => onUpdatePreferences({ voiceEnabled: e.target.checked })}
+                className="h-7 w-7 shrink-0 accent-[var(--ms-accent)]"
+              />
+            </label>
+
+            <label className="flex min-h-[56px] cursor-pointer items-center justify-between gap-4">
+              <div>
+                <span className="block text-base font-semibold text-[var(--ms-ink)]">
+                  {ui.settings.autoSpeakLabel}
+                </span>
+                <span className="block text-sm text-[var(--ms-ink-muted)]">
+                  {ui.settings.autoSpeakDesc}
                 </span>
               </div>
               <input
                 type="checkbox"
                 checked={preferences.autoSpeak}
                 onChange={(e) => onUpdatePreferences({ autoSpeak: e.target.checked })}
-                className="h-6 w-6 shrink-0 accent-[var(--ms-accent)]"
+                className="h-7 w-7 shrink-0 accent-[var(--ms-accent)]"
               />
             </label>
 
-            <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4">
+            <label className="flex min-h-[56px] cursor-pointer items-center justify-between gap-4">
               <div>
                 <span className="block text-base font-semibold text-[var(--ms-ink)]">
-                  High-contrast boost
+                  {ui.settings.screenReaderLabel}
                 </span>
                 <span className="block text-sm text-[var(--ms-ink-muted)]">
-                  Maximizes pure white card contrast, darkens text, and thickens borders for bright daylight readability.
+                  {ui.settings.screenReaderDesc}
                 </span>
               </div>
               <input
                 type="checkbox"
-                checked={preferences.highContrast}
-                onChange={(e) => onUpdatePreferences({ highContrast: e.target.checked })}
-                className="h-6 w-6 shrink-0 accent-[var(--ms-accent)]"
+                checked={preferences.screenReaderMode}
+                onChange={(e) => onUpdatePreferences({ screenReaderMode: e.target.checked })}
+                className="h-7 w-7 shrink-0 accent-[var(--ms-accent)]"
               />
             </label>
 
-            <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4">
+            <label className="flex min-h-[56px] cursor-pointer items-center justify-between gap-4">
               <div>
                 <span className="block text-base font-semibold text-[var(--ms-ink)]">
-                  Larger readable text
+                  {ui.settings.largeTextLabel}
                 </span>
                 <span className="block text-sm text-[var(--ms-ink-muted)]">
-                  Increase text size across instructions, buttons, and menus.
+                  {ui.settings.largeTextDesc}
                 </span>
               </div>
               <input
                 type="checkbox"
                 checked={preferences.largeText}
                 onChange={(e) => onUpdatePreferences({ largeText: e.target.checked })}
-                className="h-6 w-6 shrink-0 accent-[var(--ms-accent)]"
+                className="h-7 w-7 shrink-0 accent-[var(--ms-accent)]"
               />
             </label>
 
-            <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4">
+            <label className="flex min-h-[56px] cursor-pointer items-center justify-between gap-4">
               <div>
                 <span className="block text-base font-semibold text-[var(--ms-ink)]">
-                  Consent to save scan text
+                  {ui.settings.highContrastLabel}
                 </span>
                 <span className="block text-sm text-[var(--ms-ink-muted)]">
-                  Allow signed-in history storage for text results only. Raw photos are never saved.
+                  {ui.settings.highContrastDesc}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={preferences.highContrast}
+                onChange={(e) => onUpdatePreferences({ highContrast: e.target.checked })}
+                className="h-7 w-7 shrink-0 accent-[var(--ms-accent)]"
+              />
+            </label>
+
+            <label className="flex min-h-[56px] cursor-pointer items-center justify-between gap-4">
+              <div>
+                <span className="block text-base font-semibold text-[var(--ms-ink)]">
+                  {ui.settings.reducedMotionLabel}
+                </span>
+                <span className="block text-sm text-[var(--ms-ink-muted)]">
+                  {ui.settings.reducedMotionDesc}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={preferences.reducedMotion}
+                onChange={(e) => onUpdatePreferences({ reducedMotion: e.target.checked })}
+                className="h-7 w-7 shrink-0 accent-[var(--ms-accent)]"
+              />
+            </label>
+
+            <label className="flex min-h-[56px] cursor-pointer items-center justify-between gap-4">
+              <div>
+                <span className="block text-base font-semibold text-[var(--ms-ink)]">
+                  {ui.settings.consentHistoryLabel}
+                </span>
+                <span className="block text-sm text-[var(--ms-ink-muted)]">
+                  {ui.settings.consentHistoryDesc}
                 </span>
               </div>
               <input
                 type="checkbox"
                 checked={preferences.saveHistoryConsent}
                 onChange={(e) => onUpdatePreferences({ saveHistoryConsent: e.target.checked })}
-                className="h-6 w-6 shrink-0 accent-[var(--ms-accent)]"
+                className="h-7 w-7 shrink-0 accent-[var(--ms-accent)]"
               />
             </label>
           </div>

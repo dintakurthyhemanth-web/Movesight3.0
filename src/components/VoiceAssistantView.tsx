@@ -58,31 +58,6 @@ const SAMPLE_PROMPTS: Record<LanguageCode, string[]> = {
     'స్టేషన్‌లో ఏ భద్రతా జాగ్రత్తలు తీసుకోవాలి?',
     'రైల్వే నోటీసు బోర్డును ఎలా స్కాన్ చేయాలి?',
   ],
-  'ta-IN': [
-    'இந்தப் பலகை எனக்கு என்ன செய்யச் சொல்கிறது?',
-    'ரயில் நிலையத்தில் என்ன பாதுகாப்பு குறிப்புகளைப் பின்பற்ற வேண்டும்?',
-    'அறிவிப்புப் பலகையை எவ்வாறு ஸ்கேன் செய்வது?',
-  ],
-  'kn-IN': [
-    'ಈ ಫಲಕ ನನಗೆ ಏನು ಮಾಡಲು ಹೇಳುತ್ತಿದೆ?',
-    'ನಿಲ್ದಾಣದಲ್ಲಿ ಯಾವ ಸುರಕ್ಷತಾ ಕ್ರಮಗಳನ್ನು ಪಾಲಿಸಬೇಕು?',
-    'ರೈಲ್ವೆ ಸೂಚನಾ ಫಲಕವನ್ನು ಹೇಗೆ ಸ್ಕ್ಯಾನ್ ಮಾಡುವುದು?',
-  ],
-  'ml-IN': [
-    'ഈ ബോർഡ് എന്നോട് എന്ത് ചെയ്യാനാണ് പറയുന്നത്?',
-    'സ്റ്റേഷനിൽ എന്ത് സുരക്ഷാ നിർദ്ദേശങ്ങൾ പാലിക്കണം?',
-    'നോട്ടീസ് ബോർഡ് എങ്ങനെ സ്കാൻ ചെയ്യാം?',
-  ],
-  'bn-IN': [
-    'এই সাইনবোর্ডটি আমাকে কী করতে বলছে?',
-    'স্টেশনে কী কী নিরাপত্তা সতর্কতা মেনে চলা উচিত?',
-    'রেলওয়ের নোটিশ বোর্ড কীভাবে স্ক্যান করব?',
-  ],
-  'mr-IN': [
-    'हा फलक मला काय करायला सांगत आहे?',
-    'स्टेशनवर कोणत्या सुरक्षा सूचना पाळाव्यात?',
-    'सूचना फलक कसा स्कॅन करावा?',
-  ],
 };
 
 export function VoiceAssistantView({
@@ -363,7 +338,7 @@ export function VoiceAssistantView({
     {
       id: 'language',
       label: 'Change language',
-      description: 'Cycle through 8 Indian languages',
+      description: 'Cycle through English, Telugu, and Hindi',
       icon: Globe,
       action: { intent: 'change_language', confidenceLabel: 'Change language', transcript: 'Change language' },
     },
@@ -402,9 +377,9 @@ export function VoiceAssistantView({
   return (
     <div className="ms-enter space-y-6 pb-10">
       <TransitPageHeader
-        kicker="Spoken Assistant · Saaras v4 · Sarvam 105B · Bulbul v3"
-        title="Voice Studio"
-        description="Speak commands like Repeat or ask natural questions across 8 Indian languages using Sarvam AI."
+        kicker="Ask MoveSight (Phase 1 Experimental) · Saaras v4 · Sarvam 105B"
+        title="Ask MoveSight (Experimental)"
+        description="Speak or type follow-up questions in English, Telugu, or Hindi. Full conversational Ask MoveSight arrives in Phase 4."
         artwork={TRANSIT_ARTWORKS.transitTerminalNight}
         rightSlot={
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2.5">

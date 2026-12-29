@@ -38,7 +38,7 @@ export function SarvamVoiceDock({
       <aside
         aria-live="polite"
         aria-label="Active voice playback controls"
-        className="ms-sheet-enter fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[#8A6420]/40 bg-white/96 px-4 py-3 text-[var(--ms-ink)] shadow-[var(--ms-shadow-elevated)] backdrop-blur-md md:bottom-6 md:left-auto md:right-6 md:w-[400px]"
+        className="ms-sheet-enter fixed inset-x-3 bottom-32 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[#8A6420]/40 bg-white/96 px-4 py-3 text-[var(--ms-ink)] shadow-[var(--ms-shadow-elevated)] backdrop-blur-md md:bottom-20 md:left-auto md:right-6 md:w-[400px]"
       >
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--ms-accent)] text-[var(--ms-accent-ink)]">
           {speechPhase === 'synthesizing' ? (
@@ -87,7 +87,7 @@ export function SarvamVoiceDock({
   }
 
   return (
-    <div className="fixed bottom-20 right-4 z-30 flex items-center gap-2 md:bottom-6 md:right-6">
+    <div className="fixed bottom-32 right-4 z-30 flex items-center gap-2 md:bottom-20 md:right-6">
       {hasLastSpoken && (
         <button
           type="button"

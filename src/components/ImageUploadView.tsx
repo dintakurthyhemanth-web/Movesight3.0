@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { TransitPageHeader } from './TransitPageHeader';
 import { TRANSIT_ARTWORKS } from '../data/sampleAssets';
+import { getUiStrings } from '../data/uiStrings';
+import { playFeedbackCue } from '../lib/feedbackCues';
 import { preprocessSignImageDataUrl } from '../utils/imagePreprocessing';
 import { SUPPORTED_LANGUAGES, getLanguageOption, validateUploadMetadata } from '../utils/movesightLogic';
 import type { LanguageCode } from '../types/movesight';
@@ -29,6 +31,7 @@ interface ImageUploadViewProps {
     sourceType: 'upload';
     preprocessingNote?: string;
   }) => Promise<void>;
+  onSpeakText?: (text: string, lang?: LanguageCode) => void;
   onRetry?: () => Promise<void>;
   isAnalyzing: boolean;
   errorMessage: string | null;
@@ -38,10 +41,12 @@ export function ImageUploadView({
   language,
   onLanguageChange,
   onAnalyzeImage,
+  onSpeakText,
   onRetry,
   isAnalyzing,
   errorMessage,
 }: ImageUploadViewProps) {
+  const ui = getUiStrings(language);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<'image/jpeg' | 'image/png' | 'image/webp'>('image/jpeg');
@@ -68,9 +73,11 @@ export function ImageUploadView({
       allowedTypes: ALLOWED_TYPES,
     });
     if (!check.valid) {
-      const errMsg = check.error || 'Please choose a JPG, PNG, or WebP image under 8 MB.';
+      const errMsg = check.error || ui.upload.badFileSpoken;
       setLocalError(errMsg);
       setStatusMessage(errMsg);
+      playFeedbackCue('error');
+      onSpeakText?.(ui.upload.badFileSpoken, language);
       return;
     }
 
@@ -142,13 +149,15 @@ export function ImageUploadView({
 
   const handleAnalyzeClick = async () => {
     if (!previewUrl) {
-      const emptyMsg = 'No image selected yet. Please choose a JPG, PNG, or WebP photo before analyzing.';
+      const emptyMsg = ui.upload.emptySelectionSpoken;
       setLocalError(emptyMsg);
       setStatusMessage(emptyMsg);
+      playFeedbackCue('error');
+      onSpeakText?.(emptyMsg, language);
       return;
     }
     setLocalError(null);
-    setStatusMessage('Analyzing uploaded station sign with OCR and Sarvam AI...');
+    setStatusMessage(ui.scan.analyzingSpoken);
     await onAnalyzeImage({
       imageBase64: previewUrl,
       mimeType,
@@ -164,13 +173,13 @@ export function ImageUploadView({
     <div className="space-y-8 pb-10">
       <TransitPageHeader
         kicker="Photo Sign Reader · JPG, PNG & WebP"
-        title="Image Upload"
-        description="Upload a clear photo of any station sign, exit arrow, warning board, or direction display (JPG, PNG, or WebP up to 8 MB)."
+        title={ui.upload.pageTitle}
+        description={ui.upload.pageDescription}
         artwork={TRANSIT_ARTWORKS.transitTerminalNight}
         rightSlot={
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2.5">
             <label htmlFor="upload-language" className="text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap">
-              Spoken language
+              {ui.home.languageLabel}
             </label>
             <select
               id="upload-language"
@@ -250,19 +259,19 @@ export function ImageUploadView({
                 type="button"
                 disabled={isPreprocessing}
                 onClick={() => inputRef.current?.click()}
-                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-7 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+                className="ms-btn-press inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-7 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
               >
                 <Upload className="h-5 w-5" aria-hidden="true" />
-                Select Image
+                {ui.upload.selectImage}
               </button>
               <button
                 type="button"
                 onClick={handleAnalyzeClick}
                 aria-disabled="true"
-                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-3 text-sm font-semibold text-[var(--ms-ink-muted)] hover:border-[var(--ms-teal)]"
+                className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] px-5 py-3 text-sm font-semibold text-[var(--ms-ink-muted)] hover:border-[var(--ms-teal)]"
               >
                 <ScanLine className="h-4 w-4" aria-hidden="true" />
-                Analyze Image (select photo first)
+                {ui.upload.analyzeImage}
               </button>
             </div>
           </div>
@@ -312,23 +321,23 @@ export function ImageUploadView({
                   onClick={handleAnalyzeClick}
                   disabled={isAnalyzing || isPreprocessing}
                   aria-busy={isAnalyzing}
-                  className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-7 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+                  className="ms-btn-press inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-7 py-3 text-base font-bold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
                 >
                   {isAnalyzing ? (
                     <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                   ) : (
                     <ScanLine className="h-5 w-5" aria-hidden="true" />
                   )}
-                  {isAnalyzing ? 'Analyzing sign...' : 'Analyze Image'}
+                  {isAnalyzing ? ui.scan.analyzingSpoken : ui.upload.analyzeImage}
                 </button>
                 <button
                   type="button"
                   onClick={clearSelection}
                   disabled={isAnalyzing}
-                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)] disabled:opacity-60"
+                  className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-canvas)] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)] disabled:opacity-60"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Remove
+                  {ui.upload.removeImage}
                 </button>
               </div>
             </div>

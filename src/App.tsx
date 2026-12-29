@@ -26,13 +26,17 @@ import {
   Pause,
   Play,
   Settings,
+  ShieldAlert,
   Upload,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { TransitBackdrop } from './components/TransitBackdrop';
 import { AboutView } from './components/AboutView';
 import { DashboardView } from './components/DashboardView';
+import { EmergencyView } from './components/EmergencyView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FirstLaunchSafetyModal } from './components/FirstLaunchSafetyModal';
 import { HistoryView } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
 import { ImageUploadView } from './components/ImageUploadView';
@@ -44,6 +48,8 @@ import { ScanCameraView } from './components/ScanCameraView';
 import { SettingsView } from './components/SettingsView';
 import { VoiceAssistantView } from './components/VoiceAssistantView';
 import { SAMPLE_NOTICE_ASSET, type SampleTransitAsset } from './data/sampleAssets';
+import { getUiStrings } from './data/uiStrings';
+import { playFeedbackCue } from './lib/feedbackCues';
 import {
   OperationType,
   auth,
@@ -87,9 +93,13 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   language: 'en-IN',
   preferredSpeaker: 'ishita',
   speechRate: 1.0,
+  voiceEnabled: true,
   autoSpeak: true,
+  screenReaderMode: false,
   highContrast: false,
   largeText: false,
+  reducedMotion: false,
+  safetyAcknowledged: false,
   saveHistoryConsent: false,
 };
 
@@ -109,9 +119,13 @@ function loadGuestPreferences(): UserPreferences {
           ? parsed.preferredSpeaker
           : 'ishita',
       speechRate: clampSpeechRate(Number(parsed.speechRate ?? 1.0)),
+      voiceEnabled: typeof parsed.voiceEnabled === 'boolean' ? parsed.voiceEnabled : true,
       autoSpeak: typeof parsed.autoSpeak === 'boolean' ? parsed.autoSpeak : true,
+      screenReaderMode: typeof parsed.screenReaderMode === 'boolean' ? parsed.screenReaderMode : false,
       highContrast: typeof parsed.highContrast === 'boolean' ? parsed.highContrast : false,
       largeText: typeof parsed.largeText === 'boolean' ? parsed.largeText : false,
+      reducedMotion: typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : false,
+      safetyAcknowledged: typeof parsed.safetyAcknowledged === 'boolean' ? parsed.safetyAcknowledged : false,
       saveHistoryConsent: false,
     };
   } catch {
@@ -121,8 +135,12 @@ function loadGuestPreferences(): UserPreferences {
 
 export function App() {
   const [activeSection, setActiveSection] = useState<AppSection>('home');
+  const [scannerMode, setScannerMode] = useState<'sign_reader' | 'path_alert'>('sign_reader');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [announcerText, setAnnouncerText] = useState('');
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
   const [animationsPaused, setAnimationsPaused] = useState<boolean>(() => {
     try {
       return localStorage.getItem('movesight_animations_paused_v1') === '1';
@@ -174,25 +192,41 @@ export function App() {
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
+  const ui = getUiStrings(preferences.language);
+
   const announce = useCallback((message: string) => {
     setAnnouncerText('');
     setTimeout(() => setAnnouncerText(message), 40);
   }, []);
 
-  // Apply high-contrast boost, large text scale, script font/lang/dir, and preference storage
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Apply high-contrast boost, large text scale, reduced motion, script font/lang/dir, and preference storage
   useEffect(() => {
     document.documentElement.classList.toggle('dark', preferences.highContrast);
     document.documentElement.classList.toggle('ms-large-text', preferences.largeText);
+    document.documentElement.classList.toggle('ms-paused', animationsPaused || preferences.reducedMotion);
     applyDocumentLanguageAndFont(preferences.language);
+    if (!preferences.voiceEnabled) {
+      speechController.stop();
+    }
     try {
       localStorage.setItem(LOCAL_PREFS_KEY, JSON.stringify(preferences));
     } catch {
       // Ignore storage quota failures
     }
-  }, [preferences]);
+  }, [preferences, animationsPaused]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('ms-paused', animationsPaused);
     try {
       localStorage.setItem('movesight_animations_paused_v1', animationsPaused ? '1' : '0');
     } catch {
@@ -225,7 +259,7 @@ export function App() {
       .catch(() => undefined);
   }, []);
 
-  // Subscribe to Firebase Auth state
+  // Subscribe to Firebase Auth state (strict 9 Firestore keys preserved on users/{uid})
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
@@ -236,6 +270,7 @@ export function App() {
           if (snap.exists()) {
             const data = snap.data() as Partial<UserPreferences>;
             setPreferences((prev) => ({
+              ...prev,
               displayName: typeof data.displayName === 'string' ? data.displayName : nextUser.displayName || '',
               language:
                 typeof data.language === 'string' && isSupportedLanguageCode(data.language)
@@ -306,7 +341,7 @@ export function App() {
 
   const speakText = useCallback(
     async (text: string, lang?: LanguageCode, speakerOverride?: BulbulSpeaker) => {
-      if (!text.trim()) return;
+      if (!text.trim() || !preferences.voiceEnabled) return;
       const targetLang = lang ?? preferences.language;
       setLastSpoken({ text, lang: targetLang });
       await speechController.speak({
@@ -315,9 +350,20 @@ export function App() {
         speechRate: preferences.speechRate,
         preferSarvam: Boolean(capabilities?.sarvamServices.ttsBulbul),
         speaker: speakerOverride ?? preferences.preferredSpeaker,
+        enabled: preferences.voiceEnabled,
       });
     },
-    [capabilities, preferences.language, preferences.preferredSpeaker, preferences.speechRate]
+    [capabilities, preferences.language, preferences.preferredSpeaker, preferences.speechRate, preferences.voiceEnabled]
+  );
+
+  const autoSpeakIfAllowed = useCallback(
+    (text: string, lang?: LanguageCode) => {
+      if (!preferences.voiceEnabled || !preferences.autoSpeak || preferences.screenReaderMode) {
+        return;
+      }
+      speakText(text, lang);
+    },
+    [preferences.autoSpeak, preferences.screenReaderMode, preferences.voiceEnabled, speakText]
   );
 
   const handleAskSarvam = useCallback(
@@ -413,7 +459,15 @@ export function App() {
     [announce, noticeResult, preferences.language, scanResult, speakText]
   );
 
-  const navigate = (section: AppSection) => {
+  const navigate = (
+    section: AppSection,
+    options?: { scannerMode?: 'sign_reader' | 'path_alert' }
+  ) => {
+    if (options?.scannerMode) {
+      setScannerMode(options.scannerMode);
+    } else if (section === 'scan') {
+      setScannerMode('sign_reader');
+    }
     setActiveSection(section);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -512,10 +566,20 @@ export function App() {
     preprocessingNote?: string;
   }) => {
     setScanError(null);
+    if (!navigator.onLine) {
+      const msg = ui.scan.offlineSpoken;
+      setScanError(msg);
+      announce(msg);
+      playFeedbackCue('error');
+      autoSpeakIfAllowed(msg, preferences.language);
+      setBusySampleId(null);
+      return;
+    }
+
     setLastScanPayload(payload);
     setIsAnalyzingScan(true);
     setSavedScanToHistory(false);
-    announce('Analyzing station sign image. Please wait.');
+    announce(ui.scan.analyzingSpoken);
     try {
       const res = await fetch('/api/scan/analyze', {
         method: 'POST',
@@ -528,8 +592,11 @@ export function App() {
       });
       const data = (await res.json()) as ScanAnalysisResponse & { error?: string };
       if (!res.ok) {
-        setScanError(data.error || 'Could not analyze this image right now. Please retry.');
-        announce('Image analysis failed. Select Retry to try again.');
+        const msg = data.error || ui.scan.apiErrorSpoken;
+        setScanError(msg);
+        announce(msg);
+        playFeedbackCue('error');
+        autoSpeakIfAllowed(msg, preferences.language);
         return;
       }
       setScanResult({
@@ -543,9 +610,8 @@ export function App() {
       const spoken =
         data.targetLanguage === 'en-IN' ? data.instructionEn : data.instructionTranslated;
       announce(spoken);
-      if (preferences.autoSpeak) {
-        speakText(spoken, data.targetLanguage);
-      }
+      playFeedbackCue(data.isUnclear ? 'warning' : 'success');
+      autoSpeakIfAllowed(spoken, data.targetLanguage);
 
       if (user && preferences.saveHistoryConsent) {
         try {
@@ -567,8 +633,11 @@ export function App() {
         }
       }
     } catch {
-      setScanError('Network error while analyzing the image. Please check your connection and retry.');
-      announce('Network error while analyzing the image.');
+      const msg = ui.scan.apiErrorSpoken;
+      setScanError(msg);
+      announce(msg);
+      playFeedbackCue('error');
+      autoSpeakIfAllowed(msg, preferences.language);
     } finally {
       setIsAnalyzingScan(false);
       setBusySampleId(null);
@@ -697,6 +766,15 @@ export function App() {
 
   const handleAnalyzeNoticeFile = async (file: File) => {
     setNoticeError(null);
+    if (!navigator.onLine) {
+      const msg = ui.scan.offlineSpoken;
+      setNoticeError(msg);
+      announce(msg);
+      playFeedbackCue('error');
+      autoSpeakIfAllowed(msg, preferences.language);
+      return;
+    }
+
     setIsAnalyzingNotice(true);
     setSavedNoticeToHistory(false);
     try {
@@ -706,18 +784,24 @@ export function App() {
       const res = await fetch('/api/notice/analyze', { method: 'POST', body: form });
       const data = (await res.json()) as NoticeAnalysisResponse & { error?: string };
       if (!res.ok) {
-        setNoticeError(data.error || 'Could not read this station notice.');
+        const msg = data.error || 'Could not read this station notice.';
+        setNoticeError(msg);
+        playFeedbackCue('error');
+        autoSpeakIfAllowed(msg, preferences.language);
         return;
       }
       setNoticeResult(data);
       const spoken =
-        data.targetLanguage === 'en-IN' ? data.summaryEn : data.summaryTranslated;
+        data.targetLanguage === 'en-IN'
+          ? data.simpleExplanationEn || data.summaryEn
+          : data.simpleExplanationTranslated || data.summaryTranslated;
       announce(spoken);
-      if (preferences.autoSpeak) {
-        speakText(spoken, data.targetLanguage);
-      }
+      playFeedbackCue(data.readable ? 'success' : 'warning');
+      autoSpeakIfAllowed(spoken, data.targetLanguage);
     } catch {
-      setNoticeError('Network error while reading the station notice.');
+      setNoticeError(ui.scan.apiErrorSpoken);
+      playFeedbackCue('error');
+      autoSpeakIfAllowed(ui.scan.apiErrorSpoken, preferences.language);
     } finally {
       setIsAnalyzingNotice(false);
     }
@@ -887,6 +971,9 @@ export function App() {
       case 'navigate_about':
         navigate('about');
         break;
+      case 'navigate_emergency':
+        navigate('emergency');
+        break;
       case 'navigate_scan':
         navigate('scan');
         break;
@@ -909,25 +996,44 @@ export function App() {
   };
 
   const navLinks: Array<{ id: AppSection; label: string }> = [
-    { id: 'dashboard', label: 'Dashboard' },
-    { id: 'scan', label: 'Scan' },
-    { id: 'languages', label: 'Languages' },
-    { id: 'notice', label: 'Notice' },
-    { id: 'voice', label: 'Voice' },
+    { id: 'home', label: ui.nav.home },
+    { id: 'scan', label: ui.nav.scan },
+    { id: 'notice', label: ui.nav.notice },
+    { id: 'settings', label: ui.nav.settings },
+    { id: 'about', label: ui.nav.help },
   ];
+
+  const langOpt = getLanguageOption(preferences.language);
 
   return (
     <ErrorBoundary>
-      <div className="relative min-h-screen bg-[var(--ms-canvas)] text-[var(--ms-ink)]">
+      <div className={`relative min-h-screen bg-[var(--ms-canvas)] text-[var(--ms-ink)] ${langOpt.fontClass}`}>
         <TransitBackdrop />
         <a href="#main-content" className="skip-link">
-          Skip to main content
+          {ui.skipToContent}
         </a>
 
         {/* Screen-reader live region */}
         <div aria-live="polite" aria-atomic="true" className="sr-only">
           {announcerText}
         </div>
+
+        {/* First-launch mandatory safety prompt */}
+        {!preferences.safetyAcknowledged && (
+          <FirstLaunchSafetyModal
+            language={preferences.language}
+            screenReaderMode={preferences.screenReaderMode}
+            speechPhase={speechPhase}
+            onLanguageChange={(lang) => updatePreferences({ language: lang })}
+            onScreenReaderChange={(next) => updatePreferences({ screenReaderMode: next })}
+            onSpeakSummary={speakText}
+            onStopSpeech={() => speechController.stop()}
+            onAcknowledge={() => {
+              updatePreferences({ safetyAcknowledged: true });
+              announce('Safety rules acknowledged. Home screen open.');
+            }}
+          />
+        )}
 
         {/* Strict 3-zone Desktop Top Bar / Compact Mobile Top Bar */}
         <header className="sticky top-0 z-30 border-b border-[#8A6420]/25 bg-[#FBF7F0]/94 backdrop-blur-md">
@@ -964,48 +1070,58 @@ export function App() {
             <div className="flex items-center shrink-0">
               <button
                 type="button"
-                onClick={() => navigate('upload')}
-                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-[1rem] font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] sm:px-5 whitespace-nowrap shrink-0"
+                onClick={() => navigate('scan')}
+                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-4 py-2 text-[1rem] font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] sm:px-5 whitespace-nowrap shrink-0"
               >
-                Upload
+                <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{ui.nav.scan}</span>
               </button>
             </div>
           </div>
         </header>
 
-        {/* Main View Area */}
+        {/* Main View Area (extra bottom clearance avoids persistent Emergency bar + mobile tab bar) */}
         <main
           id="main-content"
           tabIndex={-1}
-          className="relative z-10 mx-auto max-w-6xl px-4 pt-3 pb-32 sm:px-6 sm:pt-5 md:pb-24 focus:outline-none"
+          className="relative z-10 mx-auto max-w-6xl px-4 pt-3 pb-44 sm:px-6 sm:pt-5 md:pb-28 focus:outline-none"
         >
-          {/* Quiet Editorial Accessibility Strip (non-sticky, slim hairline footerless bar) */}
+          {/* Offline status warning banner */}
+          {isOffline && (
+            <div
+              role="alert"
+              className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-[#991B1B]/45 bg-[#FEF2F2] p-3.5 text-[#7F1D1D]"
+            >
+              <WifiOff className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <p className="text-[1rem] font-semibold">{ui.scan.offlineSpoken}</p>
+            </div>
+          )}
+
+          {/* Quiet Editorial Accessibility Strip */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#8A6420]/20 pb-2.5 text-[1rem] text-[var(--ms-ink-muted)] sm:mb-5 sm:gap-3">
             <span className="min-w-0 font-normal">
-              <span className="hidden sm:inline">Turning signs into sound · </span>
-              <span className="font-semibold text-[var(--ms-accent)]">
-                <span className="sm:hidden">8 languages</span>
-                <span className="hidden sm:inline">8 Indian languages</span>
-              </span>
+              <span className="hidden sm:inline">{ui.tagline} · </span>
+              <span className="font-semibold text-[var(--ms-accent)]">{ui.langCountBadge}</span>
             </span>
             <button
               type="button"
               onClick={() => {
                 setAnimationsPaused((prev) => {
                   const next = !prev;
+                  updatePreferences({ reducedMotion: next });
                   announce(next ? 'Animations paused.' : 'Animations resumed.');
                   return next;
                 });
               }}
-              aria-pressed={animationsPaused}
+              aria-pressed={animationsPaused || preferences.reducedMotion}
               className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#8A6420]/30 bg-white/90 px-3 py-2 text-[0.9375rem] font-semibold text-[var(--ms-ink)] transition-colors hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] sm:px-3.5 sm:text-[1rem] shrink-0"
             >
-              {animationsPaused ? (
+              {animationsPaused || preferences.reducedMotion ? (
                 <Play className="h-4 w-4 shrink-0 fill-current text-[var(--ms-accent)]" aria-hidden="true" />
               ) : (
                 <Pause className="h-4 w-4 shrink-0 fill-current text-[#8A6420]" aria-hidden="true" />
               )}
-              <span>{animationsPaused ? 'Resume animations' : 'Pause animations'}</span>
+              <span>{animationsPaused || preferences.reducedMotion ? 'Resume animations' : 'Pause animations'}</span>
             </button>
           </div>
 
@@ -1024,6 +1140,14 @@ export function App() {
               busySampleId={busySampleId}
               capabilities={capabilities}
               errorMessage={scanError}
+            />
+          )}
+
+          {activeSection === 'emergency' && (
+            <EmergencyView
+              language={preferences.language}
+              onSpeakText={speakText}
+              onBackHome={() => navigate('home')}
             />
           )}
 
@@ -1091,6 +1215,7 @@ export function App() {
           {activeSection === 'scan' && (
             <ScanCameraView
               language={preferences.language}
+              initialMode={scannerMode}
               onLanguageChange={(lang) => updatePreferences({ language: lang })}
               onAnalyzeImage={handleAnalyzeImage}
               onSpeakText={speakText}
@@ -1108,6 +1233,7 @@ export function App() {
               language={preferences.language}
               onLanguageChange={(lang) => updatePreferences({ language: lang })}
               onAnalyzeImage={handleAnalyzeImage}
+              onSpeakText={speakText}
               onRetry={lastScanPayload ? handleRetryLastScan : undefined}
               isAnalyzing={isAnalyzingScan}
               errorMessage={scanError}
@@ -1212,10 +1338,7 @@ export function App() {
               onSignIn={handleSignIn}
               onSignOut={handleSignOut}
               onTestVoice={() =>
-                speakText(
-                  'MoveSight audio check with Sarvam voice. Always confirm directions using station announcements or staff assistance.',
-                  preferences.language
-                )
+                speakText(ui.settings.testVoiceSample, preferences.language)
               }
               onSubmitFeedback={handleSubmitFeedback}
             />
@@ -1223,38 +1346,68 @@ export function App() {
           </div>
         </main>
 
-        {/* Quiet Desktop & Tablet Footer (extra right clearance avoids floating SarvamVoiceDock) */}
-        <footer className="relative z-10 hidden border-t border-[#8A6420]/25 bg-[#F1E4C9]/55 py-7 md:block">
-          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 md:pr-64 lg:flex-row lg:items-center lg:justify-between lg:gap-6 text-[1rem] text-[var(--ms-ink-muted)]">
+        {/* Quiet Desktop & Tablet Footer */}
+        <footer className="relative z-10 hidden border-t border-[#8A6420]/25 bg-[#F1E4C9]/55 py-7 pb-24 md:block">
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-6 text-[1rem] text-[var(--ms-ink-muted)]">
             <p className="min-w-0">
               <span className="ms-brand-wordmark text-[var(--ms-ink)]">MoveSight</span>
               <span aria-hidden="true"> · </span>
-              Assistive transit information tool. Not a replacement for a cane, guide dog, or station staff.
+              {ui.safetyModal.caneRule}
             </p>
             <div className="flex flex-wrap items-center gap-5 shrink-0">
               <button type="button" onClick={() => navigate('history')} className="min-h-[48px] px-1 font-semibold hover:text-[var(--ms-accent)] whitespace-nowrap">
-                History
+                {ui.nav.history}
               </button>
               <button type="button" onClick={() => navigate('about')} className="min-h-[48px] px-1 font-semibold hover:text-[var(--ms-accent)] whitespace-nowrap">
-                About
+                {ui.nav.help}
               </button>
               <button type="button" onClick={() => navigate('settings')} className="min-h-[48px] px-1 font-semibold hover:text-[var(--ms-accent)] whitespace-nowrap">
-                Settings &amp; Feedback
+                {ui.nav.settings}
               </button>
             </div>
           </div>
         </footer>
 
-        {/* Mobile Bottom Tab Bar (56px + safe area, <=15% total sticky height with 56px top bar) */}
+        {/* Persistent Fixed Emergency Bar in identical position across EVERY screen */}
+        <div
+          role="region"
+          aria-label={ui.emergency.barLabel}
+          className="fixed inset-x-0 bottom-14 z-40 border-t border-[#991B1B]/35 bg-white/98 px-3 py-1.5 backdrop-blur-md md:bottom-0 md:px-6 md:py-2"
+        >
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('emergency')}
+              aria-current={activeSection === 'emergency' ? 'page' : undefined}
+              className={`ms-btn-press inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl px-4 py-2 text-[1rem] font-semibold transition-colors md:w-auto md:min-w-[260px] ${
+                activeSection === 'emergency'
+                  ? 'bg-[#7F1D1D] text-white ring-2 ring-[#991B1B]'
+                  : 'bg-[#991B1B] text-white hover:bg-[#7F1D1D]'
+              }`}
+            >
+              <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{ui.emergency.barLabel}</span>
+              <span className="hidden text-[0.875rem] font-normal text-white/90 sm:inline">
+                · {ui.emergency.barHint}
+              </span>
+            </button>
+
+            <span className="hidden text-[0.9375rem] font-medium text-[var(--ms-ink-muted)] md:inline">
+              {ui.emergency.helplineReferenceBody}
+            </span>
+          </div>
+        </div>
+
+        {/* Mobile Bottom Tab Bar */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-[#8A6420]/25 bg-[#FBF7F0]/96 backdrop-blur-md md:hidden pb-safe"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[#8A6420]/25 bg-[#FBF7F0]/98 backdrop-blur-md md:hidden pb-safe"
         >
           <div className="grid h-14 grid-cols-4 items-center">
             {[
-              { id: 'home' as const, label: 'Home', icon: Home },
-              { id: 'scan' as const, label: 'Scan', icon: Camera },
-              { id: 'notice' as const, label: 'Notice', icon: FileText },
+              { id: 'home' as const, label: ui.nav.home, icon: Home },
+              { id: 'scan' as const, label: ui.nav.scan, icon: Camera },
+              { id: 'notice' as const, label: ui.nav.notice, icon: FileText },
             ].map((item) => {
               const Icon = item.icon;
               const active = activeSection === item.id;
@@ -1269,7 +1422,7 @@ export function App() {
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span className="truncate px-1">{item.label}</span>
                 </button>
               );
             })}
@@ -1312,14 +1465,15 @@ export function App() {
               </div>
               <div className="grid grid-cols-1 gap-2.5">
                 {[
+                  { id: 'emergency' as const, label: ui.emergency.barLabel, icon: ShieldAlert },
+                  { id: 'upload' as const, label: ui.nav.upload, icon: Upload },
+                  { id: 'results' as const, label: ui.results.title, icon: Camera },
+                  { id: 'voice' as const, label: ui.home.askTitle, icon: Mic },
+                  { id: 'history' as const, label: ui.nav.history, icon: History },
+                  { id: 'languages' as const, label: ui.home.languageLabel, icon: Languages },
                   { id: 'dashboard' as const, label: 'Dashboard', icon: LayoutDashboard },
-                  { id: 'languages' as const, label: 'Language Centre', icon: Languages },
-                  { id: 'upload' as const, label: 'Image Upload', icon: Upload },
-                  { id: 'results' as const, label: 'Results and Instructions', icon: Camera },
-                  { id: 'voice' as const, label: 'Voice Assistant', icon: Mic },
-                  { id: 'history' as const, label: 'Scan History', icon: History },
-                  { id: 'about' as const, label: 'About MoveSight', icon: Info },
-                  { id: 'settings' as const, label: 'Settings', icon: Settings },
+                  { id: 'about' as const, label: ui.nav.help, icon: Info },
+                  { id: 'settings' as const, label: ui.nav.settings, icon: Settings },
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
@@ -1353,10 +1507,7 @@ export function App() {
           }}
           onOpenVoice={() => navigate('voice')}
           onSpeakWelcome={() =>
-            speakText(
-              'Welcome to MoveSight. Scan any station sign or notice board to hear clear spoken instructions.',
-              preferences.language
-            )
+            speakText(ui.home.welcomeScript, preferences.language)
           }
         />
       </div>

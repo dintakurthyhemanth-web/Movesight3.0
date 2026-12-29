@@ -72,7 +72,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ capabilities, onNavigate }
     {
       step: '04',
       title: 'Mayura v1 Translation',
-      detail: 'Adapts instructions across 8 Indian languages while keeping platform numbers intact.',
+      detail: 'Adapts instructions across English, Telugu, and Hindi while keeping platform numbers intact.',
       icon: <Languages className="h-5 w-5" aria-hidden="true" />,
     },
     {

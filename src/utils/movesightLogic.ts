@@ -4,6 +4,7 @@ import type {
   ExtractionResult,
   LanguageCode,
   SignCategory,
+  SignSymbolType,
   VoiceCommandAction,
 } from '../types/movesight.ts';
 
@@ -32,6 +33,9 @@ export const BULBUL_SPEAKERS: ReadonlyArray<{
   { id: 'shubh', label: 'Shubh', style: 'Default deep voice (male)' },
 ];
 
+/**
+ * MoveSight 2.0 Phase 1 active languages: English, Telugu, and Hindi end to end.
+ */
 export const SUPPORTED_LANGUAGES: readonly LanguageOption[] = [
   {
     code: 'en-IN',
@@ -66,67 +70,29 @@ export const SUPPORTED_LANGUAGES: readonly LanguageOption[] = [
       'मूवसाइट में आपका स्वागत है। किसी भी स्टेशन साइन, प्लेटफॉर्म नंबर या सूचना बोर्ड की फोटो लें, मैं उसे स्पष्ट आवाज़ में पढ़कर सुनाऊँगा।',
     fontClass: 'ms-font-dev',
   },
-  {
-    code: 'ta-IN',
-    label: 'Tamil',
-    nativeLabel: 'தமிழ்',
-    scriptName: 'Tamil',
-    bulbulSpeaker: 'priya',
-    speechLang: 'ta-IN',
-    sampleGreeting:
-      'மூவ்சைட்டிற்கு வரவேற்கிறோம். எந்தவொரு ரயில் நிலையப் பலகையையும் படம் எடுத்துத் தெளிவான குரலில் கேட்டுத் தெரிந்துகொள்ளுங்கள்.',
-    fontClass: 'ms-font-ta',
-  },
-  {
-    code: 'kn-IN',
-    label: 'Kannada',
-    nativeLabel: 'ಕನ್ನಡ',
-    scriptName: 'Kannada',
-    bulbulSpeaker: 'priya',
-    speechLang: 'kn-IN',
-    sampleGreeting:
-      'ಮೂವ್‌ಸೈಟ್‌ಗೆ ಸ್ವಾಗತ. ಯಾವುದೇ ರೈಲು ನಿಲ್ದಾಣದ ಫಲಕವನ್ನು ಫೋಟೋ ತೆಗೆದು ಸ್ಪಷ್ಟ ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ ತಿಳಿಯಿರಿ.',
-    fontClass: 'ms-font-kn',
-  },
-  {
-    code: 'ml-IN',
-    label: 'Malayalam',
-    nativeLabel: 'മലയാളം',
-    scriptName: 'Malayalam',
-    bulbulSpeaker: 'priya',
-    speechLang: 'ml-IN',
-    sampleGreeting:
-      'മൂവ്‌സൈറ്റിലേക്ക് സ്വാഗതം. സ്റ്റേഷൻ ബോർഡുകളുടെ ഫോട്ടോ എടുത്ത് വ്യക്തമായ ശബ്ദത്തിൽ കേട്ട് മനസ്സിലാക്കൂ.',
-    fontClass: 'ms-font-ml',
-  },
-  {
-    code: 'bn-IN',
-    label: 'Bengali',
-    nativeLabel: 'বাংলা',
-    scriptName: 'Bengali',
-    bulbulSpeaker: 'priya',
-    speechLang: 'bn-IN',
-    sampleGreeting:
-      'মুভসাইটে স্বাগতম। যেকোনো স্টেশন সাইন বা নোটিশ বোর্ডের ছবি তুলুন, আমি স্পষ্ট কণ্ঠে পড়ে শোনাবো।',
-    fontClass: 'ms-font-bn',
-  },
-  {
-    code: 'mr-IN',
-    label: 'Marathi',
-    nativeLabel: 'मराठी',
-    scriptName: 'Devanagari',
-    bulbulSpeaker: 'priya',
-    speechLang: 'mr-IN',
-    sampleGreeting:
-      'मूव्हसाईटमध्ये आपले स्वागत आहे. कोणत्याही स्टेशनच्या पाटीचा फोटो काढा आणि स्पष्ट आवाजात ऐका.',
-    fontClass: 'ms-font-dev',
-  },
 ];
 
 export const ALL_LANGUAGE_CODES: readonly LanguageCode[] = SUPPORTED_LANGUAGES.map((l) => l.code);
 
+export const PHASE1_SIGN_SYMBOL_TYPES: readonly SignSymbolType[] = [
+  'exit',
+  'entry',
+  'platform',
+  'arrow',
+  'stairs',
+  'escalator',
+  'lift',
+  'toilet',
+  'emergency_exit',
+  'stop',
+  'warning',
+  'restricted_area',
+  'ticket_counter',
+  'help_desk',
+];
+
 export const DEFAULT_SAFETY_DISCLAIMER =
-  'MoveSight is an assistive information tool, not a replacement for a white cane, guide dog, station announcements, or staff assistance.';
+  'MoveSight supplements a white cane, guide dog, or human help. Never rely on MoveSight alone to walk, cross tracks, or board trains—always verify with station announcements and staff.';
 
 export function getLanguageOption(code: LanguageCode): LanguageOption {
   return SUPPORTED_LANGUAGES.find((l) => l.code === code) ?? SUPPORTED_LANGUAGES[0];
@@ -146,22 +112,13 @@ export function nextLanguage(current: LanguageCode): LanguageCode {
 }
 
 /**
- * Lightweight script-based detection for user-entered or spoken text
- * across the 8 supported MoveSight languages.
+ * Lightweight script-based detection for Phase 1 languages (English, Telugu, Hindi).
  */
 export function detectLanguageFromText(input: string): LanguageCode | null {
   const text = input.trim();
   if (!text) return null;
   if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
-  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
-  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
-  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN';
-  if (/[\u0980-\u09FF]/.test(text)) return 'bn-IN';
-  if (/[\u0900-\u097F]/.test(text)) {
-    // Distinguish common Marathi words from Hindi when Devanagari is present
-    if (/(आहे|कृपया.*ऐका|पाटी|मध्ये|मराठी)/.test(text)) return 'mr-IN';
-    return 'hi-IN';
-  }
+  if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
   if (/[a-zA-Z]/.test(text)) return 'en-IN';
   return null;
 }
@@ -185,10 +142,10 @@ export function buildSafetyNote(category: SignCategory, confidence: ConfidenceLe
     return 'This image could not be read reliably. Please recapture in better lighting and steady focus, or ask station staff for help.';
   }
   if (category === 'warning' || category === 'stop') {
-    return 'Pause and verify your immediate footing with your cane or guide dog, and confirm with nearby station staff or announcements.';
+    return 'Pause and verify your immediate footing with your white cane or guide dog, and confirm with nearby station staff or announcements.';
   }
   if (category === 'platform' || category === 'direction' || category === 'exit' || category === 'entrance') {
-    return 'Please verify the exact direction and platform using station audio announcements, tactile paving, or staff assistance.';
+    return 'Please check carefully before moving, and confirm directions with station audio announcements, tactile paving, or staff.';
   }
   return 'Always confirm important travel details with official station announcements or staff.';
 }
@@ -208,6 +165,26 @@ export function getCategoryLabel(category: SignCategory): string {
   return labels[category] ?? 'Public Sign';
 }
 
+export function getSignSymbolLabel(symbol: SignSymbolType): string {
+  const map: Record<SignSymbolType, string> = {
+    exit: 'Exit',
+    entry: 'Entry',
+    platform: 'Platform',
+    arrow: 'Arrow',
+    stairs: 'Stairs',
+    escalator: 'Escalator',
+    lift: 'Lift / Elevator',
+    toilet: 'Toilet',
+    emergency_exit: 'Emergency Exit',
+    stop: 'Stop',
+    warning: 'Warning',
+    restricted_area: 'Restricted Area',
+    ticket_counter: 'Ticket Counter',
+    help_desk: 'Help Desk',
+  };
+  return map[symbol] ?? symbol;
+}
+
 export function getConfidenceLabel(confidence: ConfidenceLevel): string {
   if (confidence === 'high') return 'High clarity';
   if (confidence === 'medium') return 'Moderate clarity';
@@ -216,7 +193,7 @@ export function getConfidenceLabel(confidence: ConfidenceLevel): string {
 
 /**
  * Deterministic multilingual voice command parser supporting English,
- * transliterated commands, and native script cues across all 8 languages.
+ * transliterated commands, Telugu, and Hindi cues.
  */
 export function parseVoiceCommand(rawTranscript: string): VoiceCommandAction {
   const transcript = rawTranscript.trim();
@@ -232,46 +209,26 @@ export function parseVoiceCommand(rawTranscript: string): VoiceCommandAction {
 
   // Stop audio
   if (
-    /\b(stop|quiet|mute|silence|pause|band|ruko|aapu|nillu|nirthu|thamo|thamba)\b/.test(normalized) ||
+    /\b(stop|quiet|mute|silence|pause|band|ruko|aapu)\b/.test(normalized) ||
     normalized.includes('रोको') ||
-    normalized.includes('ఆపు') ||
-    normalized.includes('நிறுத்து') ||
-    normalized.includes('ನಿಲ್ಲಿಸು') ||
-    normalized.includes('നിർത്തുക') ||
-    normalized.includes('থামো') ||
-    normalized.includes('थांबा')
+    normalized.includes('ఆపు')
   ) {
     return { intent: 'stop_audio', confidenceLabel: 'Stop speech', transcript };
   }
 
-  // Explicit language selection (all 8 supported languages)
+  // Explicit Phase 1 language selection
   if (/\b(telugu)\b/.test(normalized) || normalized.includes('తెలుగు')) {
     return { intent: 'change_language', language: 'te-IN', confidenceLabel: 'Switch to Telugu', transcript };
   }
   if (/\b(hindi)\b/.test(normalized) || normalized.includes('हिन्दी') || normalized.includes('हिंदी')) {
     return { intent: 'change_language', language: 'hi-IN', confidenceLabel: 'Switch to Hindi', transcript };
   }
-  if (/\b(tamil)\b/.test(normalized) || normalized.includes('தமிழ்')) {
-    return { intent: 'change_language', language: 'ta-IN', confidenceLabel: 'Switch to Tamil', transcript };
-  }
-  if (/\b(kannada)\b/.test(normalized) || normalized.includes('ಕನ್ನಡ')) {
-    return { intent: 'change_language', language: 'kn-IN', confidenceLabel: 'Switch to Kannada', transcript };
-  }
-  if (/\b(malayalam)\b/.test(normalized) || normalized.includes('മലയാളം')) {
-    return { intent: 'change_language', language: 'ml-IN', confidenceLabel: 'Switch to Malayalam', transcript };
-  }
-  if (/\b(bengali|bangla)\b/.test(normalized) || normalized.includes('বাংলা')) {
-    return { intent: 'change_language', language: 'bn-IN', confidenceLabel: 'Switch to Bengali', transcript };
-  }
-  if (/\b(marathi)\b/.test(normalized) || normalized.includes('मराठी')) {
-    return { intent: 'change_language', language: 'mr-IN', confidenceLabel: 'Switch to Marathi', transcript };
-  }
   if (/\b(english)\b/.test(normalized) || normalized.includes('अंग्रेजी') || normalized.includes('ఇంగ్లీష్')) {
     return { intent: 'change_language', language: 'en-IN', confidenceLabel: 'Switch to English', transcript };
   }
 
   // Cycle language
-  if (/\b(change language|switch language|next language|bhasha|mozhi)\b/.test(normalized) || normalized.includes('भाषा') || normalized.includes('భాష')) {
+  if (/\b(change language|switch language|next language|bhasha)\b/.test(normalized) || normalized.includes('भाषा') || normalized.includes('భాష')) {
     return { intent: 'change_language', confidenceLabel: 'Change language', transcript };
   }
 
@@ -281,7 +238,7 @@ export function parseVoiceCommand(rawTranscript: string): VoiceCommandAction {
   }
 
   // Repeat
-  if (/\b(repeat|again|replay|phir|malli|marubadi)\b/.test(normalized) || normalized.includes('दोहरा') || normalized.includes('మళ్ళీ')) {
+  if (/\b(repeat|again|replay|phir|malli)\b/.test(normalized) || normalized.includes('दोहरा') || normalized.includes('మళ్ళీ')) {
     return { intent: 'repeat', confidenceLabel: 'Repeat instruction', transcript };
   }
 
@@ -291,17 +248,20 @@ export function parseVoiceCommand(rawTranscript: string): VoiceCommandAction {
   }
 
   // Navigation
+  if (/\b(emergency|sos|help line|helpline)\b/.test(normalized)) {
+    return { intent: 'navigate_emergency', confidenceLabel: 'Open Emergency Support', transcript };
+  }
   if (/\b(dashboard|home hub|quick hub)\b/.test(normalized)) {
     return { intent: 'navigate_dashboard', confidenceLabel: 'Open dashboard', transcript };
   }
   if (/\b(language centre|language center|languages)\b/.test(normalized)) {
     return { intent: 'navigate_languages', confidenceLabel: 'Open language centre', transcript };
   }
-  if (/\b(about|mission|impact)\b/.test(normalized)) {
-    return { intent: 'navigate_about', confidenceLabel: 'Open about MoveSight', transcript };
+  if (/\b(about|mission|help)\b/.test(normalized)) {
+    return { intent: 'navigate_about', confidenceLabel: 'Open help & about', transcript };
   }
   if (/\b(camera|scan)\b/.test(normalized)) {
-    return { intent: 'navigate_scan', confidenceLabel: 'Open camera scanner', transcript };
+    return { intent: 'navigate_scan', confidenceLabel: 'Open sign scanner', transcript };
   }
   if (/\b(upload|photo|gallery)\b/.test(normalized)) {
     return { intent: 'navigate_upload', confidenceLabel: 'Open image upload', transcript };
@@ -386,7 +346,46 @@ export function normalizeCategory(input: string | undefined): SignCategory {
     'unclear',
   ];
   const candidate = (input ?? '').toLowerCase().trim() as SignCategory;
+  if (candidate === ('entry' as SignCategory)) return 'entrance';
   return allowed.includes(candidate) ? candidate : 'general';
+}
+
+export function normalizeSignSymbolType(input: string | undefined): SignSymbolType | null {
+  const cleaned = (input ?? '').toLowerCase().replace(/[\s-]+/g, '_').trim();
+  const aliases: Record<string, SignSymbolType> = {
+    exit: 'exit',
+    way_out: 'exit',
+    entry: 'entry',
+    entrance: 'entry',
+    platform: 'platform',
+    arrow: 'arrow',
+    directional_arrow: 'arrow',
+    stairs: 'stairs',
+    staircase: 'stairs',
+    steps: 'stairs',
+    escalator: 'escalator',
+    lift: 'lift',
+    elevator: 'lift',
+    toilet: 'toilet',
+    restroom: 'toilet',
+    washroom: 'toilet',
+    wc: 'toilet',
+    emergency_exit: 'emergency_exit',
+    fire_exit: 'emergency_exit',
+    stop: 'stop',
+    no_entry: 'stop',
+    warning: 'warning',
+    caution: 'warning',
+    restricted_area: 'restricted_area',
+    restricted: 'restricted_area',
+    staff_only: 'restricted_area',
+    ticket_counter: 'ticket_counter',
+    tickets: 'ticket_counter',
+    help_desk: 'help_desk',
+    enquiry: 'help_desk',
+    information: 'help_desk',
+  };
+  return aliases[cleaned] ?? null;
 }
 
 export function clampSpeechRate(rate: number): number {
@@ -427,4 +426,3 @@ export function stripMarkdownForSpeech(text: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
-

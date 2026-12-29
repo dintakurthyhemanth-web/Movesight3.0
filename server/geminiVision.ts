@@ -1,6 +1,17 @@
 import { GoogleGenAI } from '@google/genai';
-import { normalizeCategory } from '../src/utils/movesightLogic.ts';
-import type { ConfidenceLevel, ExtractionResult, LanguageCode } from '../src/types/movesight.ts';
+import {
+  normalizeCategory,
+  normalizeSignSymbolType,
+  sanitizeStringList,
+} from '../src/utils/movesightLogic.ts';
+import type {
+  ConfidenceLevel,
+  ExtractionResult,
+  LanguageCode,
+  NoticePlatformTimeDate,
+  SignCategory,
+  SignSymbolType,
+} from '../src/types/movesight.ts';
 
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 
@@ -70,19 +81,202 @@ function languageDisplayName(code: LanguageCode): string {
       return 'Hindi (Devanagari script)';
     case 'te-IN':
       return 'Telugu (Telugu script)';
-    case 'ta-IN':
-      return 'Tamil (Tamil script)';
-    case 'kn-IN':
-      return 'Kannada (Kannada script)';
-    case 'ml-IN':
-      return 'Malayalam (Malayalam script)';
-    case 'bn-IN':
-      return 'Bengali (Bengali script)';
-    case 'mr-IN':
-      return 'Marathi (Devanagari script)';
     default:
       return 'English';
   }
+}
+
+export interface SignOcrPassResult {
+  readable: boolean;
+  confidence: ConfidenceLevel;
+  originalText: string;
+  detectedLines: string[];
+  blurOrQualityIssue: string;
+}
+
+export interface SignSymbolPassResult {
+  hasTransitSignOrSymbol: boolean;
+  confidence: ConfidenceLevel;
+  category: SignCategory;
+  detectedSignTypes: SignSymbolType[];
+  arrows: string[];
+  symbols: string[];
+  qualityNote: string;
+}
+
+/**
+ * Dedicated Step 1A: Pure OCR pass for station sign text & image quality gate.
+ */
+export async function extractSignOcrWithVision(
+  base64Data: string,
+  mimeType: string
+): Promise<SignOcrPassResult> {
+  const ai = getGeminiClient();
+
+  const interaction = await ai.interactions.create({
+    model: PRIMARY_MODEL,
+    store: false,
+    system_instruction: [
+      'You are a strict optical character recognition (OCR) engine for MoveSight railway and metro signs.',
+      'Your ONLY task is reading clearly legible text lines on a station or transit sign and checking blur/darkness/glare.',
+      'NEVER guess, complete, or invent obscured words, platform numbers, or gate letters.',
+      'If the text is blurry, severely out of focus, dark, glare-obscured, or illegible, set readable=false, confidence="low", leave originalText empty, and briefly explain why in blurOrQualityIssue.',
+      'If the photo shows no text at all (for example an icon-only sign or non-sign scene), set originalText="" and detectedLines=[] without inventing text.',
+    ].join(' '),
+    input: [
+      { type: 'image', mime_type: mimeType, data: base64Data },
+      {
+        type: 'text',
+        text: 'Transcribe verbatim every clearly visible text line on the transit sign. Report blur/glare/darkness honestly.',
+      },
+    ],
+    generation_config: { thinking_level: 'minimal' },
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: {
+        type: 'object',
+        properties: {
+          readable: { type: 'boolean' },
+          confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+          originalText: { type: 'string' },
+          detectedLines: { type: 'array', items: { type: 'string' } },
+          blurOrQualityIssue: { type: 'string' },
+        },
+        required: ['readable', 'confidence', 'originalText', 'detectedLines', 'blurOrQualityIssue'],
+      },
+    },
+  });
+
+  const rawJson = interaction.output_text?.trim() || '{}';
+  let parsed: Partial<SignOcrPassResult>;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('Sign OCR step returned malformed JSON output.');
+  }
+
+  return {
+    readable: Boolean(parsed.readable),
+    confidence: normalizeConfidence(parsed.confidence),
+    originalText: String(parsed.originalText ?? '').trim().slice(0, 1800),
+    detectedLines: Array.isArray(parsed.detectedLines)
+      ? parsed.detectedLines.map((l) => String(l).trim()).filter(Boolean).slice(0, 20)
+      : [],
+    blurOrQualityIssue: String(parsed.blurOrQualityIssue ?? '').trim().slice(0, 300),
+  };
+}
+
+/**
+ * Dedicated Step 1B: Separate visual symbol & directional arrow detector.
+ */
+export async function detectSignSymbolsWithVision(
+  base64Data: string,
+  mimeType: string
+): Promise<SignSymbolPassResult> {
+  const ai = getGeminiClient();
+
+  const interaction = await ai.interactions.create({
+    model: PRIMARY_MODEL,
+    store: false,
+    system_instruction: [
+      'You are a dedicated visual transit symbol and directional arrow detector for MoveSight.',
+      'Inspect ONLY visual pictograms, directional arrows, and sign board types in the photo—never invent arrows or symbols that are not clearly visible.',
+      'Classify visible station sign concepts into detectedSignTypes using ONLY values from: exit, entry, platform, arrow, stairs, escalator, lift, toilet, emergency_exit, stop, warning, restricted_area, ticket_counter, help_desk.',
+      'For every visible arrow, add an exact directional phrase in arrows (e.g. "Arrow pointing right", "Arrow pointing left", "Arrow pointing up / straight ahead", "Arrow pointing down").',
+      'For every visible pictogram or hazard badge, describe it briefly in symbols (e.g. "Green running person exit pictogram", "Elevator / lift icon", "Stairs pictogram", "Yellow warning triangle").',
+      'If the photo does NOT contain any railway, metro, bus, or public station sign or symbol (e.g. scenery, portrait, room, keyboard), set hasTransitSignOrSymbol=false, confidence="low", category="unclear", and qualityNote="no railway, metro, or station sign was found in this image".',
+    ].join(' '),
+    input: [
+      { type: 'image', mime_type: mimeType, data: base64Data },
+      {
+        type: 'text',
+        text: 'Identify visible station sign symbols, pictograms, sign types, and directional arrows without guessing.',
+      },
+    ],
+    generation_config: { thinking_level: 'minimal' },
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: {
+        type: 'object',
+        properties: {
+          hasTransitSignOrSymbol: { type: 'boolean' },
+          confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+          category: {
+            type: 'string',
+            enum: ['exit', 'entrance', 'platform', 'warning', 'stop', 'direction', 'notice', 'general', 'unclear'],
+          },
+          detectedSignTypes: {
+            type: 'array',
+            items: {
+              type: 'string',
+              enum: [
+                'exit',
+                'entry',
+                'platform',
+                'arrow',
+                'stairs',
+                'escalator',
+                'lift',
+                'toilet',
+                'emergency_exit',
+                'stop',
+                'warning',
+                'restricted_area',
+                'ticket_counter',
+                'help_desk',
+              ],
+            },
+          },
+          arrows: { type: 'array', items: { type: 'string' } },
+          symbols: { type: 'array', items: { type: 'string' } },
+          qualityNote: { type: 'string' },
+        },
+        required: [
+          'hasTransitSignOrSymbol',
+          'confidence',
+          'category',
+          'detectedSignTypes',
+          'arrows',
+          'symbols',
+          'qualityNote',
+        ],
+      },
+    },
+  });
+
+  const rawJson = interaction.output_text?.trim() || '{}';
+  let parsed: Partial<{
+    hasTransitSignOrSymbol: boolean;
+    confidence: string;
+    category: string;
+    detectedSignTypes: string[];
+    arrows: string[];
+    symbols: string[];
+    qualityNote: string;
+  }>;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('Symbol vision detector returned malformed JSON output.');
+  }
+
+  const signTypes: SignSymbolType[] = Array.isArray(parsed.detectedSignTypes)
+    ? parsed.detectedSignTypes
+        .map((item) => normalizeSignSymbolType(String(item)))
+        .filter((x): x is SignSymbolType => x !== null)
+    : [];
+
+  return {
+    hasTransitSignOrSymbol: Boolean(parsed.hasTransitSignOrSymbol),
+    confidence: normalizeConfidence(parsed.confidence),
+    category: normalizeCategory(parsed.category),
+    detectedSignTypes: Array.from(new Set(signTypes)),
+    arrows: sanitizeStringList(Array.isArray(parsed.arrows) ? parsed.arrows.map(String) : [], 10, 80),
+    symbols: sanitizeStringList(Array.isArray(parsed.symbols) ? parsed.symbols.map(String) : [], 10, 80),
+    qualityNote: String(parsed.qualityNote ?? '').trim().slice(0, 300),
+  };
 }
 
 export interface VisionExtractionWithOptionalGuidance {
@@ -91,169 +285,93 @@ export interface VisionExtractionWithOptionalGuidance {
   guidanceTranslated?: string;
 }
 
+function mergeOcrAndSymbolResults(
+  ocr: SignOcrPassResult,
+  sym: SignSymbolPassResult
+): ExtractionResult {
+  const hasText = ocr.readable && ocr.originalText.trim().length >= 2;
+  const hasVisualSign = sym.hasTransitSignOrSymbol && (sym.arrows.length > 0 || sym.symbols.length > 0 || sym.detectedSignTypes.length > 0);
+
+  const readable = (hasText || hasVisualSign) && (ocr.readable || sym.hasTransitSignOrSymbol);
+
+  let confidence: ConfidenceLevel = 'low';
+  if (readable) {
+    if (ocr.confidence === 'low' && sym.confidence === 'low') {
+      confidence = 'low';
+    } else if (hasText && ocr.confidence === 'high' && sym.confidence !== 'low') {
+      confidence = 'high';
+    } else if (!hasText && sym.confidence === 'high') {
+      confidence = 'high';
+    } else if (ocr.confidence === 'low' && !hasVisualSign) {
+      confidence = 'low';
+    } else {
+      confidence = 'medium';
+    }
+  }
+
+  let category: SignCategory = sym.category;
+  if (!readable || confidence === 'low') {
+    category = 'unclear';
+  } else if (category === 'unclear' || category === 'general') {
+    if (sym.detectedSignTypes.includes('stop') || sym.detectedSignTypes.includes('restricted_area')) {
+      category = 'stop';
+    } else if (sym.detectedSignTypes.includes('warning')) {
+      category = 'warning';
+    } else if (sym.detectedSignTypes.includes('platform')) {
+      category = 'platform';
+    } else if (sym.detectedSignTypes.includes('exit') || sym.detectedSignTypes.includes('emergency_exit')) {
+      category = 'exit';
+    } else if (sym.detectedSignTypes.includes('entry')) {
+      category = 'entrance';
+    } else if (sym.arrows.length > 0 || sym.detectedSignTypes.includes('arrow') || sym.detectedSignTypes.includes('stairs') || sym.detectedSignTypes.includes('lift') || sym.detectedSignTypes.includes('escalator')) {
+      category = 'direction';
+    }
+  }
+
+  const issueParts = [ocr.blurOrQualityIssue, sym.qualityNote]
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const blurOrQualityIssue = readable ? '' : issueParts[0] || '';
+
+  const symbolStrings = sym.symbols.length > 0
+    ? sym.symbols
+    : sym.detectedSignTypes.map((s) => s.replace(/_/g, ' '));
+
+  return {
+    readable,
+    confidence,
+    category,
+    originalText: ocr.originalText,
+    detectedLines: ocr.detectedLines,
+    arrows: sym.arrows,
+    symbols: sanitizeStringList(symbolStrings, 10, 80),
+    detectedSignTypes: sym.detectedSignTypes,
+    blurOrQualityIssue,
+    visionProvider: 'Gemini OCR + Symbol Vision (2-pass Flash Lite)',
+    ocrProvider: 'Gemini OCR (Flash Lite)',
+    symbolProvider: 'Gemini Symbol Vision (Flash Lite)',
+  };
+}
+
 /**
- * Extracts visible text, arrows, and symbols from a sign photograph.
- * When includeFallbackGuidance is true (used only when SARVAM_API_KEY is unset),
- * generates the concise English and target-language guidance in the SAME request
- * to cut latency and API quota usage by 3x while preserving the strict uncertainty gate.
+ * Runs dedicated OCR pass and separate symbol-vision pass in parallel,
+ * merging into a gated ExtractionResult before Sarvam 105B interpretation.
  */
 export async function extractSignWithVision(
   base64Data: string,
   mimeType: string,
-  options?: {
+  _options?: {
     includeFallbackGuidance?: boolean;
     targetLanguage?: LanguageCode;
   }
 ): Promise<VisionExtractionWithOptionalGuidance> {
-  const ai = getGeminiClient();
-  const includeGuidance = Boolean(options?.includeFallbackGuidance);
-  const targetLang: LanguageCode = options?.targetLanguage ?? 'en-IN';
-  const targetLangName = languageDisplayName(targetLang);
+  const [ocrResult, symbolResult] = await Promise.all([
+    extractSignOcrWithVision(base64Data, mimeType),
+    detectSignSymbolsWithVision(base64Data, mimeType),
+  ]);
 
-  const systemParts = [
-    'You are an exact optical character recognition (OCR) and transit signage extractor for MoveSight.',
-    'Your job is ONLY to report what is clearly visible on a railway, metro, bus, or station safety/directional sign—never guess, fabricate, or extrapolate obscured text, platform numbers, or arrows.',
-    'If the image is blurry, out of focus, too dark, glare-obscured, or illegible, set readable=false, confidence="low", category="unclear", leave originalText empty, and explain the visual issue briefly in blurOrQualityIssue.',
-    'If the image does NOT contain any railway, metro, bus, or station directional/safety sign (for example scenery, portraits, household items, or an empty wall), set readable=false, confidence="low", category="unclear", leave originalText empty, and set blurOrQualityIssue to "no railway, metro, or station sign was found in this image".',
-    'Look specifically for: railway/metro station names, EXIT, ENTRANCE, platform numbers (e.g. PLATFORM 3), STOP, WARNING/CAUTION boards, directional arrows (always state exact direction e.g. "Arrow pointing right", "Arrow pointing left", "Arrow pointing up / straight ahead", "Arrow pointing down"), and transit symbols (e.g. "Warning triangle with exclamation mark").',
-    'If a readable sign shows primarily a directional arrow (with or without a label like Stairs/Lift/Subway), classify category as "direction" unless it is specifically an exit, entrance, platform, stop, or warning board.',
-  ];
-
-  if (includeGuidance) {
-    systemParts.push(
-      'ONLY when readable=true and confidence is high or medium, also populate guidanceEn with 2 short, clear spoken sentences describing ONLY the extracted sign text, symbols, and arrow directions (no invented details, no markdown).',
-      targetLang !== 'en-IN'
-        ? `Also populate guidanceTranslated by translating guidanceEn accurately into natural ${targetLangName}, keeping numbers and gate/platform labels intact.`
-        : 'Set guidanceTranslated equal to guidanceEn.',
-      'If readable=false or confidence="low", leave guidanceEn and guidanceTranslated as empty strings.'
-    );
-  }
-
-  systemParts.push('Return valid JSON matching the schema.');
-
-  const schemaProperties: Record<string, object> = {
-    readable: { type: 'boolean', description: 'True only if transit text or clear sign symbol is reliably readable.' },
-    confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
-    category: {
-      type: 'string',
-      enum: ['exit', 'entrance', 'platform', 'warning', 'stop', 'direction', 'notice', 'general', 'unclear'],
-    },
-    originalText: { type: 'string', description: 'Exact verbatim text visible on the primary sign.' },
-    detectedLines: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'Each distinct readable line of text on the primary sign.',
-    },
-    arrows: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'Visible directional arrows, e.g., "Arrow pointing right".',
-    },
-    symbols: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'Visible warning or transit symbols, e.g., "Warning triangle with exclamation mark".',
-    },
-    blurOrQualityIssue: {
-      type: 'string',
-      description: 'Short note about blur, glare, low light, or absence of readable signs. Empty string if clear.',
-    },
-  };
-
-  const requiredFields = [
-    'readable',
-    'confidence',
-    'category',
-    'originalText',
-    'detectedLines',
-    'arrows',
-    'symbols',
-    'blurOrQualityIssue',
-  ];
-
-  if (includeGuidance) {
-    schemaProperties.guidanceEn = {
-      type: 'string',
-      description: '2 short spoken English sentences strictly from extracted sign details. Empty when unreadable.',
-    };
-    schemaProperties.guidanceTranslated = {
-      type: 'string',
-      description: `Accurate translation of guidanceEn in ${targetLangName}. Empty when unreadable.`,
-    };
-    requiredFields.push('guidanceEn', 'guidanceTranslated');
-  }
-
-  const interaction = await ai.interactions.create({
-    model: PRIMARY_MODEL,
-    store: false,
-    system_instruction: systemParts.join(' '),
-    input: [
-      {
-        type: 'image',
-        mime_type: mimeType,
-        data: base64Data,
-      },
-      {
-        type: 'text',
-        text: 'Extract every clearly visible transit sign text line, directional arrow, and symbol from this image. Do not invent anything that is not legible.',
-      },
-    ],
-    generation_config: {
-      thinking_level: 'minimal',
-    },
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: schemaProperties,
-        required: requiredFields,
-      },
-    },
-  });
-
-  const rawJson = interaction.output_text?.trim() || '{}';
-  let parsed: Partial<{
-    readable: boolean;
-    confidence: string;
-    category: string;
-    originalText: string;
-    detectedLines: string[];
-    arrows: string[];
-    symbols: string[];
-    blurOrQualityIssue: string;
-    guidanceEn: string;
-    guidanceTranslated: string;
-  }>;
-  try {
-    parsed = JSON.parse(rawJson);
-  } catch {
-    throw new Error('Vision OCR returned malformed JSON output.');
-  }
-
-  const extraction: ExtractionResult = {
-    readable: Boolean(parsed.readable),
-    confidence: normalizeConfidence(parsed.confidence),
-    category: normalizeCategory(parsed.category),
-    originalText: String(parsed.originalText ?? '').trim().slice(0, 1800),
-    detectedLines: Array.isArray(parsed.detectedLines)
-      ? parsed.detectedLines.map((l) => String(l).trim()).filter(Boolean).slice(0, 20)
-      : [],
-    arrows: Array.isArray(parsed.arrows)
-      ? parsed.arrows.map((a) => String(a).trim()).filter(Boolean).slice(0, 10)
-      : [],
-    symbols: Array.isArray(parsed.symbols)
-      ? parsed.symbols.map((s) => String(s).trim()).filter(Boolean).slice(0, 10)
-      : [],
-    blurOrQualityIssue: String(parsed.blurOrQualityIssue ?? '').trim().slice(0, 300),
-    visionProvider: 'Gemini Vision OCR (Flash Lite)',
-  };
-
-  return {
-    extraction,
-    guidanceEn: parsed.guidanceEn?.trim() || undefined,
-    guidanceTranslated: parsed.guidanceTranslated?.trim() || undefined,
-  };
+  const extraction = mergeOcrAndSymbolResults(ocrResult, symbolResult);
+  return { extraction };
 }
 
 export async function interpretExtractionWithGemini(
@@ -262,18 +380,19 @@ export async function interpretExtractionWithGemini(
 ): Promise<string> {
   const ai = getGeminiClient();
   const instruction = detailed
-    ? 'Give a calm, thorough explanation in 3 to 4 short sentences based strictly on the extracted JSON. Mention exact text, arrow directions, and symbols. Never invent missing details. Remind the commuter to verify with station announcements or staff.'
-    : 'Give a short, clear spoken instruction in 2 sentences based strictly on the extracted JSON. State the sign meaning and any arrow direction. Never invent missing details. Do not use markdown or bullet lists.';
+    ? 'Give a calm, thorough explanation in 3 to 4 short sentences based strictly on the extracted JSON. Mention exact text, sign types, arrow directions, and symbols. Never invent missing details. End with a brief reminder to verify with station announcements or staff.'
+    : 'Give a short, clear spoken summary FIRST in 1 to 2 short sentences based strictly on the extracted JSON (e.g. "Exit sign seen. Arrow points left. Please check before moving."). Never invent missing details. Do not use markdown or bullet lists.';
 
   const interaction = await ai.interactions.create({
     model: PRIMARY_MODEL,
     store: false,
-    system_instruction: `You are MoveSight, an assistive information tool for blind and visually impaired commuters. ${instruction}`,
+    system_instruction: `You are MoveSight, a voice-first companion for blind and visually impaired commuters. ${instruction}`,
     input: JSON.stringify({
       category: extraction.category,
       confidence: extraction.confidence,
       originalText: extraction.originalText,
       detectedLines: extraction.detectedLines,
+      detectedSignTypes: extraction.detectedSignTypes,
       arrows: extraction.arrows,
       symbols: extraction.symbols,
     }),
@@ -300,7 +419,7 @@ export async function translateTextWithGemini(
   const interaction = await ai.interactions.create({
     model: PRIMARY_MODEL,
     store: false,
-    system_instruction: `Translate the user's accessibility warning accurately into natural, concise ${langName}. Preserve all numbers, train numbers, gate letters, and platform numbers. Never translate "ahead" as "move forward" or "walk ahead"; always treat "ahead" as a location in front of the user. Examples for Hindi: "Caution. Banana peel ahead, centre." -> "सावधान। सामने, बीच में केले का छिलका है।", "Caution. Open drain ahead, left." -> "सावधान। सामने, बाईं ओर खुला नाला है।". Return only the translated sentence(s).`,
+    system_instruction: `Translate the user's accessibility guidance accurately into natural, concise ${langName}. Preserve all numbers, train numbers, gate letters, and platform numbers. Never translate "ahead" as "move forward" or "walk ahead"; always treat "ahead" as a location in front of the user. Return only the translated sentence(s).`,
     input: text.trim().slice(0, 1800),
     generation_config: {
       thinking_level: 'minimal',
@@ -314,19 +433,23 @@ export async function translateTextWithGemini(
   return translated;
 }
 
-export async function extractStationNoticeWithGemini(
-  base64Data: string,
-  mimeType: string,
-  targetLanguage: LanguageCode = 'en-IN'
-): Promise<{
+export interface RawExtractedNotice {
   readable: boolean;
   confidence: ConfidenceLevel;
   title: string;
   rawText: string;
+  warningsAlert: string[];
+  platformTimeDate: NoticePlatformTimeDate;
   keyPoints: string[];
   summaryEn: string;
   summaryTranslated?: string;
-}> {
+}
+
+export async function extractStationNoticeWithGemini(
+  base64Data: string,
+  mimeType: string,
+  targetLanguage: LanguageCode = 'en-IN'
+): Promise<RawExtractedNotice> {
   const ai = getGeminiClient();
   const needsTranslation = targetLanguage !== 'en-IN';
   const langName = languageDisplayName(targetLanguage);
@@ -341,10 +464,33 @@ export async function extractStationNoticeWithGemini(
     confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
     title: { type: 'string' },
     rawText: { type: 'string' },
+    warningsAlert: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Urgent warnings, cancellations, safety alerts, or delays stated verbatim in the notice. Empty array if none.',
+    },
+    platformTimeDate: {
+      type: 'object',
+      properties: {
+        platform: { type: 'string', description: 'Exact platform number or "Not shown in photo".' },
+        time: { type: 'string', description: 'Exact train/notice time or "Not shown in photo".' },
+        date: { type: 'string', description: 'Exact date shown or "Not shown in photo".' },
+      },
+      required: ['platform', 'time', 'date'],
+    },
     keyPoints: { type: 'array', items: { type: 'string' } },
     summaryEn: { type: 'string' },
   };
-  const required = ['readable', 'confidence', 'title', 'rawText', 'keyPoints', 'summaryEn'];
+  const required = [
+    'readable',
+    'confidence',
+    'title',
+    'rawText',
+    'warningsAlert',
+    'platformTimeDate',
+    'keyPoints',
+    'summaryEn',
+  ];
 
   if (needsTranslation) {
     schemaProperties.summaryTranslated = {
@@ -359,9 +505,9 @@ export async function extractStationNoticeWithGemini(
     store: false,
     system_instruction: [
       'You are MoveSight Station Notice Reader.',
-      'Extract verbatim text from the uploaded station notice image or PDF and summarize the key commuter information (train numbers, delays, platform changes, gates, timings, closures).',
-      'Never invent missing facts or schedules. If unreadable or blank, set readable=false and confidence="low".',
-      'Keep summaryEn concise (2-4 short spoken sentences) with no markdown.',
+      'Extract verbatim text from the uploaded station notice image or PDF.',
+      'Organize findings strictly from the printed text: (1) urgent warnings, cancellations, or delays first in warningsAlert; (2) exact platform, time, and date in platformTimeDate (use "Not shown in photo" if absent—NEVER invent values); (3) keyPoints; (4) simple spoken explanation in summaryEn (2-4 short sentences, warnings first, no markdown).',
+      'If unreadable, blurry, or blank, set readable=false and confidence="low".',
       needsTranslation
         ? `When readable=true, also translate summaryEn accurately into natural ${langName} in summaryTranslated.`
         : '',
@@ -372,7 +518,7 @@ export async function extractStationNoticeWithGemini(
       contentBlock,
       {
         type: 'text',
-        text: 'Read this public transit notice and return the structured title, verbatim text, key bullet points, and short spoken summary.',
+        text: 'Read this public transit notice and extract warnings, platform/time/date, simple explanation, and full verbatim text.',
       },
     ],
     generation_config: {
@@ -395,6 +541,8 @@ export async function extractStationNoticeWithGemini(
     confidence: string;
     title: string;
     rawText: string;
+    warningsAlert: string[];
+    platformTimeDate: Partial<NoticePlatformTimeDate>;
     keyPoints: string[];
     summaryEn: string;
     summaryTranslated: string;
@@ -410,6 +558,14 @@ export async function extractStationNoticeWithGemini(
     confidence: normalizeConfidence(parsed.confidence),
     title: String(parsed.title ?? 'Station Notice').trim().slice(0, 160),
     rawText: String(parsed.rawText ?? '').trim().slice(0, 4000),
+    warningsAlert: Array.isArray(parsed.warningsAlert)
+      ? parsed.warningsAlert.map((w) => String(w).trim()).filter(Boolean).slice(0, 6)
+      : [],
+    platformTimeDate: {
+      platform: String(parsed.platformTimeDate?.platform ?? '').trim() || 'Not shown in photo',
+      time: String(parsed.platformTimeDate?.time ?? '').trim() || 'Not shown in photo',
+      date: String(parsed.platformTimeDate?.date ?? '').trim() || 'Not shown in photo',
+    },
     keyPoints: Array.isArray(parsed.keyPoints)
       ? parsed.keyPoints.map((p) => String(p).trim()).filter(Boolean).slice(0, 8)
       : [],
@@ -433,7 +589,6 @@ export interface RawPathHazardDetection {
 
 /**
  * Detects walking path hazards from a transient camera frame without storing images.
- * Focuses on surface drop-offs/moisture, small slip/trip items, and corridor obstacles.
  */
 export async function detectPathHazardsWithVision(
   base64Data: string,
@@ -478,39 +633,18 @@ export async function detectPathHazardsWithVision(
       schema: {
         type: 'object',
         properties: {
-          imageTooUnclear: {
-            type: 'boolean',
-            description: 'True only if blur, darkness, glare, or occlusion makes the walking path impossible to inspect.',
-          },
-          unclearReason: {
-            type: 'string',
-            description: 'Short explanation when imageTooUnclear is true, otherwise empty string.',
-          },
+          imageTooUnclear: { type: 'boolean' },
+          unclearReason: { type: 'string' },
           hazards: {
             type: 'array',
             items: {
               type: 'object',
               properties: {
-                hazardType: {
-                  type: 'string',
-                  description: 'Specific hazard name such as "open drain", "pothole", "banana peel", "wires", "parked vehicle", "steps", or "obstacle".',
-                },
-                category: {
-                  type: 'string',
-                  enum: ['surface', 'slip_trip', 'obstacle'],
-                },
-                position: {
-                  type: 'string',
-                  enum: ['left', 'centre', 'right'],
-                },
-                urgency: {
-                  type: 'string',
-                  enum: ['high', 'medium'],
-                },
-                confidence: {
-                  type: 'string',
-                  enum: ['high', 'medium', 'low'],
-                },
+                hazardType: { type: 'string' },
+                category: { type: 'string', enum: ['surface', 'slip_trip', 'obstacle'] },
+                position: { type: 'string', enum: ['left', 'centre', 'right'] },
+                urgency: { type: 'string', enum: ['high', 'medium'] },
+                confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
               },
               required: ['hazardType', 'category', 'position', 'urgency', 'confidence'],
             },
@@ -560,4 +694,3 @@ export async function detectPathHazardsWithVision(
     visionProvider: 'Gemini Vision Path Detector (Flash Lite)',
   };
 }
-

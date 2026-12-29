@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { TransitPageHeader } from './TransitPageHeader';
 import { SAMPLE_SIGN_ASSETS, TRANSIT_ARTWORKS, type SampleTransitAsset } from '../data/sampleAssets';
+import { getUiStrings } from '../data/uiStrings';
+import { playFeedbackCue } from '../lib/feedbackCues';
 import { preprocessSignImageDataUrl } from '../utils/imagePreprocessing';
 import { SUPPORTED_LANGUAGES, getLanguageOption } from '../utils/movesightLogic';
 import {
@@ -30,6 +32,7 @@ type ScannerMode = 'sign_reader' | 'path_alert';
 
 interface ScanCameraViewProps {
   language: LanguageCode;
+  initialMode?: ScannerMode;
   onLanguageChange: (lang: LanguageCode) => void;
   onAnalyzeImage: (payload: {
     imageBase64: string;
@@ -51,6 +54,7 @@ const PATH_ALERT_SCAN_INTERVAL_MS = 1800;
 
 export function ScanCameraView({
   language,
+  initialMode = 'sign_reader',
   onLanguageChange,
   onAnalyzeImage,
   onSpeakText,
@@ -61,6 +65,7 @@ export function ScanCameraView({
   isAnalyzing,
   errorMessage,
 }: ScanCameraViewProps) {
+  const ui = getUiStrings(language);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pathFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -74,7 +79,11 @@ export function ScanCameraView({
   const languageRef = useRef<LanguageCode>(language);
   languageRef.current = language;
 
-  const [mode, setMode] = useState<ScannerMode>('sign_reader');
+  const [mode, setMode] = useState<ScannerMode>(initialMode);
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
+
   const [cameraState, setCameraState] = useState<
     'idle' | 'requesting' | 'active' | 'denied' | 'unavailable'
   >('idle');
@@ -340,9 +349,11 @@ export function ScanCameraView({
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setCameraState('unavailable');
-      const msg = 'Live camera access is not available in this browser. Please upload an image instead.';
+      const msg = ui.scan.cameraUnavailableSpoken;
       setCameraError(msg);
       setStatusMessage(msg);
+      playFeedbackCue('error');
+      onSpeakText(msg, languageRef.current);
       return;
     }
 
@@ -359,25 +370,27 @@ export function ScanCameraView({
       });
       streamRef.current = stream;
       setCameraState('active');
-      setStatusMessage('Camera is live. Frame the station sign and select Capture Photo.');
+      setStatusMessage(ui.scan.cameraOpeningSpoken);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => undefined);
       }
+      onSpeakText(ui.scan.cameraOpeningSpoken, languageRef.current);
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
+      playFeedbackCue('error');
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         setCameraState('denied');
-        const msg =
-          'Camera permission was denied. Enable camera access in your browser settings, or upload a photo below.';
+        const msg = ui.scan.cameraDeniedSpoken;
         setCameraError(msg);
         setStatusMessage(msg);
+        onSpeakText(msg, languageRef.current);
       } else {
         setCameraState('unavailable');
-        const msg =
-          'Could not open a camera on this device. You can retry camera access, upload a photo, or try a sample sign below.';
+        const msg = ui.scan.cameraUnavailableSpoken;
         setCameraError(msg);
         setStatusMessage(msg);
+        onSpeakText(msg, languageRef.current);
       }
     }
   };
@@ -407,6 +420,7 @@ export function ScanCameraView({
       if (!ctx) return;
       ctx.drawImage(video, 0, 0, width, height);
       const rawDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      playFeedbackCue('capture');
       setShowShutterFlash(true);
       setTimeout(() => setShowShutterFlash(false), 380);
       stopCamera();
@@ -419,15 +433,16 @@ export function ScanCameraView({
       setCapturedMime(pre.mimeType);
       setPreprocessingNote(note);
       setQualityWarning(pre.qualityWarning);
-      setStatusMessage(
-        pre.qualityWarning
-          ? `Photo captured. ${pre.qualityWarning}`
-          : 'Photo captured and ready. Select Analyze Image to hear the sign.'
-      );
+      const readyMsg = pre.qualityWarning
+        ? `${ui.scan.qualityBlurrySpoken}`
+        : ui.scan.cameraCapturedSpoken;
+      setStatusMessage(readyMsg);
+      onSpeakText(readyMsg, languageRef.current);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not capture photo from camera.';
       setCameraError(msg);
       setStatusMessage(msg);
+      playFeedbackCue('error');
     } finally {
       setIsPreprocessing(false);
     }
@@ -435,13 +450,14 @@ export function ScanCameraView({
 
   const handleAnalyzeSign = async () => {
     if (!capturedDataUrl) {
-      const emptyMsg =
-        'No photo has been captured yet. Open the camera or upload a sign photo first.';
+      const emptyMsg = ui.upload.emptySelectionSpoken;
       setCameraError(emptyMsg);
       setStatusMessage(emptyMsg);
+      playFeedbackCue('error');
+      onSpeakText(emptyMsg, languageRef.current);
       return;
     }
-    setStatusMessage('Analyzing captured station sign with OCR and Sarvam AI...');
+    setStatusMessage(ui.scan.analyzingSpoken);
     await onAnalyzeImage({
       imageBase64: capturedDataUrl,
       mimeType: capturedMime,
@@ -456,14 +472,14 @@ export function ScanCameraView({
       <TransitPageHeader
         kicker={
           mode === 'path_alert'
-            ? 'Walking Hazard Detector · Continuous Camera Aid'
-            : 'Live Optical Reader · Camera Viewfinder'
+            ? `${ui.home.obstacleTitle} · ${ui.home.experimentalBadge}`
+            : ui.scan.pageTitle
         }
-        title={mode === 'path_alert' ? 'Path Alert Mode' : 'Scan Environment'}
+        title={mode === 'path_alert' ? `${ui.home.obstacleTitle} (${ui.home.experimentalBadge})` : ui.scan.pageTitle}
         description={
           mode === 'path_alert'
-            ? 'Detects surface hazards, small slip/trip items, and path obstacles ahead without saving any camera frames.'
-            : 'Frame a station sign, platform number, directional arrow, or warning board clearly inside the viewfinder.'
+            ? 'Experimental hazard detector for surface drops, small trip items, and blockers. Never replaces your white cane.'
+            : ui.scan.pageDescription
         }
         artwork={TRANSIT_ARTWORKS.stationGoldenHour}
         rightSlot={
@@ -472,7 +488,7 @@ export function ScanCameraView({
               htmlFor="scan-language"
               className="text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap"
             >
-              Spoken language
+              {ui.home.languageLabel}
             </label>
             <select
               id="scan-language"
@@ -489,44 +505,57 @@ export function ScanCameraView({
           </div>
         }
         bottomSlot={
-          <div
-            role="tablist"
-            aria-label="Scanner mode"
-            className="inline-flex rounded-2xl border border-[#8A6420]/30 bg-white p-1.5 shadow-xs"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'sign_reader'}
-              onClick={() => handleModeSwitch('sign_reader')}
-              className={`min-h-[48px] rounded-xl px-5 py-2 text-sm font-semibold whitespace-nowrap ${
-                mode === 'sign_reader'
-                  ? 'bg-[var(--ms-accent)] text-white shadow-xs'
-                  : 'text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
-              }`}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Scanner mode"
+              className="inline-flex rounded-2xl border border-[#8A6420]/30 bg-white p-1.5 shadow-xs"
             >
-              Sign Reader
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'path_alert'}
-              onClick={() => handleModeSwitch('path_alert')}
-              className={`min-h-[48px] rounded-xl px-5 py-2 text-sm font-semibold whitespace-nowrap ${
-                mode === 'path_alert'
-                  ? 'bg-[var(--ms-accent)] text-white shadow-xs'
-                  : 'text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
-              }`}
-            >
-              Path Alert
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'sign_reader'}
+                onClick={() => handleModeSwitch('sign_reader')}
+                className={`min-h-[48px] rounded-xl px-5 py-2 text-sm font-semibold whitespace-nowrap ${
+                  mode === 'sign_reader'
+                    ? 'bg-[var(--ms-accent)] text-white shadow-xs'
+                    : 'text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
+                }`}
+              >
+                {ui.scan.pageTitle}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'path_alert'}
+                onClick={() => handleModeSwitch('path_alert')}
+                className={`min-h-[48px] rounded-xl px-5 py-2 text-sm font-semibold whitespace-nowrap ${
+                  mode === 'path_alert'
+                    ? 'bg-[var(--ms-accent)] text-white shadow-xs'
+                    : 'text-[var(--ms-ink-muted)] hover:text-[var(--ms-ink)]'
+                }`}
+              >
+                {ui.home.obstacleTitle} ({ui.home.experimentalBadge})
+              </button>
+            </div>
+
+            {mode === 'sign_reader' && (
+              <button
+                type="button"
+                onClick={() => onSpeakText(ui.scan.framingHintSpoken, language)}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--ms-accent)]/40 bg-[#ECF5F2] px-4 py-2 text-sm font-semibold text-[var(--ms-accent)] hover:bg-[var(--ms-accent)] hover:text-white"
+              >
+                <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{ui.scan.framingHintButton}</span>
+              </button>
+            )}
           </div>
         }
       />
 
       {/* Screen-reader live status announcement */}
       <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {isAnalyzing ? 'Analyzing captured station sign. Please wait.' : statusMessage}
+        {isAnalyzing ? ui.scan.analyzingSpoken : statusMessage}
       </div>
 
       {/* PATH ALERT MODE */}
@@ -859,7 +888,7 @@ export function ScanCameraView({
                   type="button"
                   onClick={startSignCamera}
                   disabled={cameraState === 'requesting' || isAnalyzing}
-                  className="ms-btn-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+                  className="ms-btn-press inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
                 >
                   {cameraState === 'requesting' ? (
                     <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -869,8 +898,8 @@ export function ScanCameraView({
                     <Camera className="h-5 w-5" aria-hidden="true" />
                   )}
                   {cameraState === 'denied' || cameraState === 'unavailable'
-                    ? 'Retry Camera'
-                    : 'Open Camera'}
+                    ? ui.scan.openCamera
+                    : ui.scan.openCamera}
                 </button>
               )}
 
@@ -880,14 +909,14 @@ export function ScanCameraView({
                     type="button"
                     onClick={capturePhoto}
                     disabled={isPreprocessing}
-                    className="ms-btn-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+                    className="ms-btn-press inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
                   >
                     {isPreprocessing ? (
                       <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                     ) : (
                       <Camera className="h-5 w-5" aria-hidden="true" />
                     )}
-                    {isPreprocessing ? 'Preparing Photo...' : 'Capture Photo'}
+                    {isPreprocessing ? 'Preparing Photo...' : ui.scan.capturePhoto}
                   </button>
                   <button
                     type="button"
@@ -896,9 +925,9 @@ export function ScanCameraView({
                       setCameraState('idle');
                       setStatusMessage('Camera closed.');
                     }}
-                    className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)]"
+                    className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)]"
                   >
-                    Close Camera
+                    {ui.scan.closeCamera}
                   </button>
                 </>
               )}
@@ -910,23 +939,23 @@ export function ScanCameraView({
                     onClick={handleAnalyzeSign}
                     disabled={isAnalyzing || isPreprocessing}
                     aria-busy={isAnalyzing}
-                    className="ms-btn-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+                    className="ms-btn-press inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
                   >
                     {isAnalyzing ? (
                       <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                     ) : (
                       <ScanLine className="h-5 w-5" aria-hidden="true" />
                     )}
-                    {isAnalyzing ? 'Analyzing sign...' : 'Analyze Image'}
+                    {isAnalyzing ? ui.scan.analyzingSpoken : ui.scan.analyzeImage}
                   </button>
                   <button
                     type="button"
                     onClick={startSignCamera}
                     disabled={isAnalyzing}
-                    className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-60"
+                    className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-60"
                   >
                     <RotateCcw className="h-5 w-5" aria-hidden="true" />
-                    Retake
+                    {ui.scan.retakePhoto}
                   </button>
                 </>
               )}
@@ -935,10 +964,10 @@ export function ScanCameraView({
                 type="button"
                 onClick={onSwitchToUpload}
                 disabled={isAnalyzing}
-                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-60"
+                className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-accent)] disabled:opacity-60"
               >
                 <Upload className="h-5 w-5 text-[var(--ms-accent)]" aria-hidden="true" />
-                Upload Instead
+                {ui.scan.uploadInstead}
               </button>
             </div>
           </section>

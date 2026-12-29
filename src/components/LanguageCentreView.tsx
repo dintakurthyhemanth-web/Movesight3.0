@@ -118,7 +118,7 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
       <TransitPageHeader
         kicker="Multilingual Voice & Diagnostics · Sarvam AI"
         title="Language Centre"
-        description="Choose your preferred language across 8 Indian scripts, pick a Sarvam Bulbul v3 voice speaker, preview real audio, and run live Mayura v1 + Bulbul v3 checks."
+        description="Choose your preferred language across English, Telugu, and Hindi, pick a Sarvam Bulbul v3 voice speaker, preview real audio, and run live Mayura v1 + Bulbul v3 checks."
         artwork={TRANSIT_ARTWORKS.transitTerminalNight}
         rightSlot={
           <button
@@ -132,7 +132,7 @@ export const LanguageCentreView: React.FC<LanguageCentreViewProps> = ({
             ) : (
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             )}
-            {batchRunning ? 'Testing All 8...' : 'Test All 8 Languages'}
+            {batchRunning ? 'Testing All 3...' : 'Test All 3 Languages'}
           </button>
         }
         bottomSlot={

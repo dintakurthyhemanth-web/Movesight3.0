@@ -166,7 +166,12 @@ class MoveSightSpeechController {
     speechRate: number;
     preferSarvam: boolean;
     speaker?: BulbulSpeaker;
+    enabled?: boolean;
   }): Promise<SpeakOutcome> {
+    if (params.enabled === false) {
+      this.stop();
+      return { provider: 'Muted', usedFallback: false };
+    }
     const cleanText = params.text.trim();
     if (!cleanText) {
       return { provider: 'None', usedFallback: false, error: 'Nothing to read aloud.' };

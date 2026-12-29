@@ -18,6 +18,7 @@ import {
   isSarvamConfigured,
   sarvamInterpretExtraction,
   sarvamSpeechToText,
+  sarvamStructureNoticeText,
   sarvamSubmitDocumentParseJob,
   sarvamTextToSpeech,
   sarvamTranslateText,
@@ -54,16 +55,7 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const ALLOWED_NOTICE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const ALLOWED_AUDIO_PREFIXES = ['audio/webm', 'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/x-wav'];
 
-const languageEnum = z.enum([
-  'en-IN',
-  'te-IN',
-  'hi-IN',
-  'ta-IN',
-  'kn-IN',
-  'ml-IN',
-  'bn-IN',
-  'mr-IN',
-]);
+const languageEnum = z.enum(['en-IN', 'te-IN', 'hi-IN']);
 
 const speakerEnum = z.enum(['ishita', 'priya', 'shubh', 'ritu', 'simran', 'kavya', 'roopa']);
 
@@ -84,8 +76,31 @@ const explainRequestSchema = z.object({
     detectedLines: z.array(z.string().max(400)).max(25),
     arrows: z.array(z.string().max(120)).max(12),
     symbols: z.array(z.string().max(120)).max(12),
+    detectedSignTypes: z
+      .array(
+        z.enum([
+          'exit',
+          'entry',
+          'platform',
+          'arrow',
+          'stairs',
+          'escalator',
+          'lift',
+          'toilet',
+          'emergency_exit',
+          'stop',
+          'warning',
+          'restricted_area',
+          'ticket_counter',
+          'help_desk',
+        ])
+      )
+      .max(16)
+      .optional(),
     blurOrQualityIssue: z.string().max(400),
     visionProvider: z.string().max(120),
+    ocrProvider: z.string().max(120).optional(),
+    symbolProvider: z.string().max(120).optional(),
   }),
   targetLanguage: languageEnum.default('en-IN'),
 });
@@ -844,6 +859,7 @@ async function createApp() {
 
     const warnings: string[] = [];
     let docAiNote = '';
+    let docAiExtractedText = '';
     const sarvamReady = isSarvamConfigured();
 
     if (sarvamReady) {
@@ -855,6 +871,9 @@ async function createApp() {
           targetLanguage
         );
         docAiNote = docJob.note;
+        if (docJob.extractedText?.trim()) {
+          docAiExtractedText = docJob.extractedText.trim();
+        }
       } catch (err) {
         warnings.push(
           `Sarvam Document AI was unavailable (${err instanceof Error ? err.message : 'error'}). Completed extraction with Gemini Document Reader.`
@@ -862,7 +881,7 @@ async function createApp() {
       }
     }
 
-    if (!isGeminiConfigured()) {
+    if (!docAiExtractedText && !isGeminiConfigured()) {
       res.status(503).json({
         error: 'Document reading service is not configured. Please check GEMINI_API_KEY in Settings > Secrets.',
       });
@@ -870,43 +889,141 @@ async function createApp() {
     }
 
     try {
-      const base64Data = file.buffer.toString('base64');
-      const extracted = await extractStationNoticeWithGemini(
-        base64Data,
-        file.mimetype,
-        sarvamReady ? 'en-IN' : targetLanguage
-      );
+      let readable = true;
+      let confidence: 'high' | 'medium' | 'low' = 'high';
+      let rawText = docAiExtractedText;
+      let title = 'Station Notice';
+      let warningsAlert: string[] = [];
+      let platformTimeDate = {
+        platform: 'Not shown in photo',
+        time: 'Not shown in photo',
+        date: 'Not shown in photo',
+      };
+      let keyPoints: string[] = [];
+      let simpleExplanationEn = '';
+      let fallbackTranslated = '';
+      let extractionProvider = docAiExtractedText
+        ? 'Sarvam Document AI'
+        : docAiNote
+        ? `Gemini Document Reader · ${docAiNote}`
+        : 'Gemini Document Reader (Flash Lite)';
+      let explanationProvider = 'Gemini Flash Lite Summarizer';
 
-      if (!extracted.readable || extracted.confidence === 'low' || !extracted.rawText.trim()) {
+      if (!docAiExtractedText) {
+        const base64Data = file.buffer.toString('base64');
+        const extracted = await extractStationNoticeWithGemini(
+          base64Data,
+          file.mimetype,
+          sarvamReady ? 'en-IN' : targetLanguage
+        );
+        readable = extracted.readable;
+        confidence = extracted.confidence;
+        rawText = extracted.rawText;
+        title = extracted.title;
+        warningsAlert = extracted.warningsAlert;
+        platformTimeDate = extracted.platformTimeDate;
+        keyPoints = extracted.keyPoints;
+        simpleExplanationEn = extracted.summaryEn;
+        fallbackTranslated = extracted.summaryTranslated || '';
+      }
+
+      if (!readable || confidence === 'low' || !rawText.trim()) {
         const unclearMsg =
           'This notice could not be read reliably. Please upload a clearer, straight-on photo or digital PDF, or ask station staff for assistance.';
+        let unclearTranslated = unclearMsg;
+        let translationProvider = 'Not needed';
+
+        if (targetLanguage !== 'en-IN') {
+          if (sarvamReady) {
+            try {
+              unclearTranslated = await sarvamTranslateText(unclearMsg, targetLanguage, 'en-IN');
+              translationProvider = 'Sarvam Mayura v1';
+            } catch {
+              if (isGeminiConfigured()) {
+                unclearTranslated = await translateTextWithGemini(unclearMsg, targetLanguage);
+                translationProvider = 'Gemini Flash Lite (Mayura fallback)';
+              }
+            }
+          } else if (isGeminiConfigured()) {
+            unclearTranslated = await translateTextWithGemini(unclearMsg, targetLanguage);
+            translationProvider = 'Gemini Flash Lite (set SARVAM_API_KEY for Mayura)';
+          }
+        }
+
         res.json({
           readable: false,
           confidence: 'low',
-          rawText: extracted.rawText,
+          rawText,
+          fullExtractedText: rawText,
           title: 'Unreadable Notice',
+          warningsAlert: [],
+          platformTimeDate: {
+            platform: 'Not shown in photo',
+            time: 'Not shown in photo',
+            date: 'Not shown in photo',
+          },
           keyPoints: [],
           summaryEn: unclearMsg,
-          summaryTranslated: unclearMsg,
+          summaryTranslated: unclearTranslated,
+          simpleExplanationEn: unclearMsg,
+          simpleExplanationTranslated: unclearTranslated,
           targetLanguage,
           safetyNote: buildSafetyNote('unclear', 'low'),
+          sourceDisclaimer: 'Read from your photo, not live information.',
           providers: {
-            extraction: docAiNote ? `Gemini Document Reader · ${docAiNote}` : 'Gemini Document Reader',
+            extraction: extractionProvider,
             explanation: 'Uncertainty Safety Gate',
-            translation: 'Not needed',
+            translation: translationProvider,
           },
           warnings,
         });
         return;
       }
 
-      let summaryTranslated = extracted.summaryEn;
+      // Use Sarvam 105B notice structurer when configured so warnings appear first and platform/time/date match verbatim OCR
+      if (sarvamReady && rawText.trim()) {
+        try {
+          const structured = await sarvamStructureNoticeText(rawText);
+          title = structured.title || title;
+          warningsAlert = structured.warningsAlert.length > 0 ? structured.warningsAlert : warningsAlert;
+          platformTimeDate = structured.platformTimeDate;
+          keyPoints = structured.keyPoints.length > 0 ? structured.keyPoints : keyPoints;
+          simpleExplanationEn = structured.simpleExplanationEn;
+          explanationProvider = 'Sarvam 105B Notice Structurer';
+          if (docAiExtractedText) {
+            extractionProvider = 'Sarvam Document AI';
+          } else if (docAiNote) {
+            extractionProvider = `Gemini Document Reader · ${docAiNote}`;
+          }
+        } catch (err) {
+          warnings.push(
+            `Sarvam 105B structuring skipped (${err instanceof Error ? err.message : 'fallback'}). Used Gemini summary.`
+          );
+          if (!simpleExplanationEn && isGeminiConfigured()) {
+            const base64Data = file.buffer.toString('base64');
+            const geminiExtracted = await extractStationNoticeWithGemini(base64Data, file.mimetype, 'en-IN');
+            title = geminiExtracted.title;
+            warningsAlert = geminiExtracted.warningsAlert;
+            platformTimeDate = geminiExtracted.platformTimeDate;
+            keyPoints = geminiExtracted.keyPoints;
+            simpleExplanationEn = geminiExtracted.summaryEn;
+          }
+        }
+      }
+
+      let simpleExplanationTranslated = simpleExplanationEn;
+      let localizedWarningsAlert = warningsAlert;
       let translationProvider = 'Not needed';
 
       if (targetLanguage !== 'en-IN') {
         if (sarvamReady) {
           try {
-            summaryTranslated = await sarvamTranslateText(extracted.summaryEn, targetLanguage, 'en-IN');
+            simpleExplanationTranslated = await sarvamTranslateText(simpleExplanationEn, targetLanguage, 'en-IN');
+            if (warningsAlert.length > 0) {
+              localizedWarningsAlert = await Promise.all(
+                warningsAlert.slice(0, 3).map((item) => sarvamTranslateText(item, targetLanguage, 'en-IN'))
+              );
+            }
             translationProvider = 'Sarvam Mayura v1';
           } catch (err) {
             warnings.push(
@@ -915,9 +1032,20 @@ async function createApp() {
           }
         }
         if (translationProvider === 'Not needed') {
-          summaryTranslated =
-            extracted.summaryTranslated ||
-            (await translateTextWithGemini(extracted.summaryEn, targetLanguage));
+          if (fallbackTranslated) {
+            simpleExplanationTranslated = fallbackTranslated;
+          } else if (isGeminiConfigured()) {
+            simpleExplanationTranslated = await translateTextWithGemini(simpleExplanationEn, targetLanguage);
+          }
+          if (warningsAlert.length > 0 && isGeminiConfigured()) {
+            try {
+              localizedWarningsAlert = await Promise.all(
+                warningsAlert.slice(0, 3).map((item) => translateTextWithGemini(item, targetLanguage))
+              );
+            } catch {
+              // Keep English warnings if per-item fallback fails
+            }
+          }
           translationProvider = sarvamReady
             ? 'Gemini Flash Lite (Mayura fallback)'
             : 'Gemini Flash Lite (set SARVAM_API_KEY for Mayura)';
@@ -926,17 +1054,23 @@ async function createApp() {
 
       res.json({
         readable: true,
-        confidence: extracted.confidence,
-        rawText: extracted.rawText,
-        title: extracted.title,
-        keyPoints: extracted.keyPoints,
-        summaryEn: extracted.summaryEn,
-        summaryTranslated,
+        confidence,
+        rawText,
+        fullExtractedText: rawText,
+        title,
+        warningsAlert: localizedWarningsAlert,
+        platformTimeDate,
+        keyPoints,
+        summaryEn: simpleExplanationEn,
+        summaryTranslated: simpleExplanationTranslated,
+        simpleExplanationEn,
+        simpleExplanationTranslated,
         targetLanguage,
         safetyNote: 'Confirm train schedules, platform changes, and delays with official station announcements before boarding.',
+        sourceDisclaimer: 'Read from your photo, not live information.',
         providers: {
-          extraction: docAiNote ? 'Sarvam Document AI + Gemini Flash Lite' : 'Gemini Document Reader (Flash Lite)',
-          explanation: 'Gemini Flash Lite Summarizer',
+          extraction: extractionProvider,
+          explanation: explanationProvider,
           translation: translationProvider,
         },
         warnings,

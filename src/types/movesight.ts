@@ -1,12 +1,4 @@
-export type LanguageCode =
-  | 'en-IN'
-  | 'te-IN'
-  | 'hi-IN'
-  | 'ta-IN'
-  | 'kn-IN'
-  | 'ml-IN'
-  | 'bn-IN'
-  | 'mr-IN';
+export type LanguageCode = 'en-IN' | 'te-IN' | 'hi-IN';
 
 export type BulbulSpeaker =
   | 'ishita'
@@ -28,6 +20,22 @@ export type SignCategory =
   | 'general'
   | 'unclear';
 
+export type SignSymbolType =
+  | 'exit'
+  | 'entry'
+  | 'platform'
+  | 'arrow'
+  | 'stairs'
+  | 'escalator'
+  | 'lift'
+  | 'toilet'
+  | 'emergency_exit'
+  | 'stop'
+  | 'warning'
+  | 'restricted_area'
+  | 'ticket_counter'
+  | 'help_desk';
+
 export type ConfidenceLevel = 'high' | 'medium' | 'low';
 
 export type ScanSourceType = 'camera' | 'upload' | 'notice' | 'sample';
@@ -41,6 +49,7 @@ export type AppSection =
   | 'voice'
   | 'languages'
   | 'notice'
+  | 'emergency'
   | 'history'
   | 'about'
   | 'settings';
@@ -62,8 +71,11 @@ export interface ExtractionResult {
   detectedLines: string[];
   arrows: string[];
   symbols: string[];
+  detectedSignTypes?: SignSymbolType[];
   blurOrQualityIssue: string;
   visionProvider: string;
+  ocrProvider?: string;
+  symbolProvider?: string;
 }
 
 export interface ScanAnalysisResponse {
@@ -83,16 +95,28 @@ export interface ScanAnalysisResponse {
   preprocessingNote?: string;
 }
 
+export interface NoticePlatformTimeDate {
+  platform: string;
+  time: string;
+  date: string;
+}
+
 export interface NoticeAnalysisResponse {
   readable: boolean;
   confidence: ConfidenceLevel;
   rawText: string;
+  fullExtractedText: string;
   title: string;
+  warningsAlert: string[];
+  platformTimeDate: NoticePlatformTimeDate;
   keyPoints: string[];
   summaryEn: string;
   summaryTranslated: string;
+  simpleExplanationEn: string;
+  simpleExplanationTranslated: string;
   targetLanguage: LanguageCode;
   safetyNote: string;
+  sourceDisclaimer: string;
   providers: {
     extraction: string;
     explanation: string;
@@ -122,9 +146,13 @@ export interface UserPreferences {
   language: LanguageCode;
   preferredSpeaker: BulbulSpeaker;
   speechRate: number;
+  voiceEnabled: boolean;
   autoSpeak: boolean;
+  screenReaderMode: boolean;
   highContrast: boolean;
   largeText: boolean;
+  reducedMotion: boolean;
+  safetyAcknowledged: boolean;
   saveHistoryConsent: boolean;
 }
 
@@ -152,6 +180,7 @@ export interface VoiceCommandAction {
     | 'navigate_scan'
     | 'navigate_upload'
     | 'navigate_notice'
+    | 'navigate_emergency'
     | 'navigate_history'
     | 'navigate_settings'
     | 'navigate_languages'
@@ -219,4 +248,3 @@ export interface PathAlertAnalysisResponse {
   };
   warnings: string[];
 }
-

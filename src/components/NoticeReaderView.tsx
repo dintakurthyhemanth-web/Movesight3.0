@@ -1,17 +1,23 @@
 import { useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BookmarkCheck,
   BookmarkPlus,
+  Calendar,
+  Clock,
   FileText,
+  Info,
   Loader2,
   Play,
   Square,
+  TrainFront,
   Upload,
 } from 'lucide-react';
 import { TransitPageHeader } from './TransitPageHeader';
 import { VoiceWaveform } from './VoiceWaveform';
 import { SAMPLE_NOTICE_ASSET, TRANSIT_ARTWORKS } from '../data/sampleAssets';
+import { getUiStrings } from '../data/uiStrings';
 import {
   SUPPORTED_LANGUAGES,
   formatProviderSummary,
@@ -81,22 +87,28 @@ export function NoticeReaderView({
     setSelectedFile(file);
   };
 
+  const ui = getUiStrings(language);
+  const resultUi = getUiStrings(result?.targetLanguage ?? language);
   const displayError = localError || errorMessage;
-  const activeSummary =
-    result && result.targetLanguage !== 'en-IN' ? result.summaryTranslated : result?.summaryEn ?? '';
+  const activeExplanation = result
+    ? result.targetLanguage !== 'en-IN'
+      ? result.simpleExplanationTranslated || result.summaryTranslated
+      : result.simpleExplanationEn || result.summaryEn
+    : '';
   const summaryLangOpt = getLanguageOption(result?.targetLanguage ?? language);
+  const fullTextValue = result ? result.fullExtractedText || result.rawText : '';
 
   return (
     <div className="space-y-8 pb-10">
       <TransitPageHeader
         kicker="Document & Circular Reader · Sarvam Document AI"
-        title="Station Notice Reader"
-        description="Dedicated reader for printed railway notices, metro service boards, and PDF advisories. Keep short directional sign scanning in Scan Environment."
+        title={ui.notice.pageTitle}
+        description={ui.notice.pageDescription}
         artwork={TRANSIT_ARTWORKS.transitTerminalNight}
         rightSlot={
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2.5">
             <label htmlFor="notice-language" className="text-sm font-semibold text-[var(--ms-ink)] whitespace-nowrap">
-              Summary language
+              {ui.home.languageLabel}
             </label>
             <select
               id="notice-language"
@@ -113,6 +125,12 @@ export function NoticeReaderView({
           </div>
         }
       />
+
+      {/* Always visible honesty disclaimer */}
+      <div className="flex items-center gap-3 rounded-2xl border-2 border-[#B45309]/40 bg-[#FEF3C7] px-4 py-3 text-[#78350F]">
+        <Info className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <p className="text-[1rem] font-semibold">{ui.notice.disclaimerBanner}</p>
+      </div>
 
       {/* Upload + Sample Notice */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -148,36 +166,36 @@ export function NoticeReaderView({
               <FileText className="h-7 w-7" aria-hidden="true" />
             </div>
             <p className="text-[1.125rem] font-semibold text-[var(--ms-ink)]">
-              {selectedFile ? selectedFile.name : 'Upload a station notice (PDF or image)'}
+              {selectedFile ? selectedFile.name : ui.notice.chooseFile}
             </p>
             <p className="mt-1 text-sm text-[var(--ms-ink-muted)]">
               {selectedFile
                 ? `${Math.round(selectedFile.size / 1024)} KB · ${selectedFile.type}`
-                : 'Drag and drop or select PDF, JPG, PNG, or WebP up to 8 MB'}
+                : 'PDF, JPG, PNG, or WebP up to 8 MB'}
             </p>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-white px-5 py-2.5 text-sm font-semibold text-[var(--ms-ink)] shadow-xs hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
+                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-white px-5 py-2.5 text-sm font-semibold text-[var(--ms-ink)] shadow-xs hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)]"
               >
                 <Upload className="h-4 w-4 text-[var(--ms-accent)]" aria-hidden="true" />
-                {selectedFile ? 'Change File' : 'Choose File'}
+                {selectedFile ? 'Change File' : ui.notice.chooseFile}
               </button>
 
               <button
                 type="button"
                 disabled={!selectedFile || isAnalyzing}
                 onClick={() => selectedFile && onAnalyzeNoticeFile(selectedFile)}
-                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:cursor-not-allowed disabled:bg-[#0F5C4A]/55 disabled:text-white"
+                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)] disabled:cursor-not-allowed disabled:bg-[#0F5C4A]/55 disabled:text-white"
               >
                 {isAnalyzing ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
                   <FileText className="h-4 w-4" aria-hidden="true" />
                 )}
-                {isAnalyzing ? 'Reading notice...' : 'Read Notice'}
+                {isAnalyzing ? 'Reading notice...' : ui.notice.readNotice}
               </button>
             </div>
           </div>
@@ -229,26 +247,26 @@ export function NoticeReaderView({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={onRunSampleNotice}
-                className="ms-btn-press inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)] shadow-xs hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
+                className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--ms-accent-ink)] shadow-xs hover:bg-[var(--ms-accent-hover)] disabled:opacity-60"
               >
                 <Play className="h-4 w-4" aria-hidden="true" />
-                {isAnalyzing ? 'Reading...' : 'Analyze Sample Notice'}
+                {isAnalyzing ? 'Reading...' : ui.notice.sampleNoticeBtn}
               </button>
             </div>
           </div>
         </aside>
       </div>
 
-      {/* Results Panel */}
+      {/* Ordered 4-Part Results Panel */}
       {result && (
         <section
           aria-labelledby="notice-result-heading"
-          className="ms-card-surface space-y-5 rounded-3xl border border-[#8A6420]/30 bg-white p-6 sm:p-8"
+          className={`ms-card-surface space-y-6 rounded-3xl border border-[#8A6420]/30 bg-white p-6 sm:p-8 ${summaryLangOpt.fontClass}`}
         >
           <div className="flex flex-col justify-between gap-3 border-b border-[#8A6420]/20 pb-4 sm:flex-row sm:items-start">
             <div>
               <p className="text-sm font-semibold text-[var(--ms-accent)]">
-                {result.readable ? 'Notice extracted' : 'Unreadable notice'}
+                {result.sourceDisclaimer || resultUi.notice.disclaimerBanner}
                 <span aria-hidden="true"> · </span>
                 <span className="font-normal text-[var(--ms-ink-muted)]">{result.confidence} clarity</span>
               </p>
@@ -279,56 +297,128 @@ export function NoticeReaderView({
             )}
           </div>
 
-          <div
-            aria-live="polite"
-            className={`rounded-2xl border border-[#8A6420]/25 bg-[#FBF7F0] p-5 text-[1.125rem] leading-[1.6] text-[var(--ms-ink)] ${summaryLangOpt.fontClass}`}
-          >
-            {activeSummary}
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <button
-              type="button"
-              onClick={() => onSpeak(activeSummary, result.targetLanguage)}
-              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
-            >
-              <Play className="h-5 w-5" aria-hidden="true" />
-              {isSpeaking ? 'Replay Notice' : 'Read Notice Aloud'}
-            </button>
-            <button
-              type="button"
-              onClick={onStopSpeech}
-              className="ms-btn-press inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)]"
-            >
-              <Square className="h-4 w-4" aria-hidden="true" />
-              Stop
-            </button>
-            <VoiceWaveform active={isSpeaking || speechPhase === 'speaking'} bars={10} size="sm" barClassName="bg-[var(--ms-accent)]" className="sm:ml-2" />
-          </div>
-
-          {result.keyPoints.length > 0 && (
-            <div className="rounded-2xl border border-[#8A6420]/25 bg-[#F1E4C9]/45 p-5">
-              <h3 className="text-base font-semibold text-[var(--ms-ink)]">Key details</h3>
-              <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--ms-ink)]">
-                {result.keyPoints.map((point, idx) => (
-                  <li key={`${idx}-${point.slice(0, 12)}`}>{point}</li>
+          {/* 1. Warnings & Urgent Alerts FIRST */}
+          <div className="space-y-2">
+            <h3 className="text-[1.125rem] font-semibold text-[var(--ms-ink)]">
+              {resultUi.notice.warningsHeading}
+            </h3>
+            {result.warningsAlert && result.warningsAlert.length > 0 ? (
+              <div
+                role="alert"
+                className="space-y-2 rounded-2xl border-2 border-[#991B1B]/45 bg-[#FEF2F2] p-4 text-[#7F1D1D]"
+              >
+                {result.warningsAlert.map((warnItem, idx) => (
+                  <p key={`${idx}-${warnItem.slice(0, 12)}`} className="flex items-start gap-2.5 text-[1.0625rem] font-semibold">
+                    <AlertTriangle className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{warnItem}</span>
+                  </p>
                 ))}
-              </ul>
-            </div>
-          )}
+              </div>
+            ) : (
+              <p className="rounded-2xl border border-[#8A6420]/25 bg-[#FBF7F0] px-4 py-3 text-[1rem] text-[var(--ms-ink-muted)]">
+                {resultUi.notice.noWarningsLabel}
+              </p>
+            )}
+          </div>
 
+          {/* 2. Platform, Time & Date */}
+          <div className="space-y-2.5">
+            <h3 className="text-[1.125rem] font-semibold text-[var(--ms-ink)]">
+              {resultUi.notice.platformTimeDateHeading}
+            </h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {[
+                {
+                  label: resultUi.notice.platformLabel,
+                  value: result.platformTimeDate?.platform || resultUi.notice.notShownLabel,
+                  icon: TrainFront,
+                },
+                {
+                  label: resultUi.notice.timeLabel,
+                  value: result.platformTimeDate?.time || resultUi.notice.notShownLabel,
+                  icon: Clock,
+                },
+                {
+                  label: resultUi.notice.dateLabel,
+                  value: result.platformTimeDate?.date || resultUi.notice.notShownLabel,
+                  icon: Calendar,
+                },
+              ].map((cell) => {
+                const CellIcon = cell.icon;
+                return (
+                  <div
+                    key={cell.label}
+                    className="rounded-2xl border border-[#8A6420]/25 bg-[#FBF7F0] p-4"
+                  >
+                    <p className="flex items-center gap-2 text-[0.875rem] font-semibold text-[#5E4110]">
+                      <CellIcon className="h-4 w-4 text-[var(--ms-accent)]" aria-hidden="true" />
+                      <span>{cell.label}</span>
+                    </p>
+                    <p className="mt-1 text-[1.0625rem] font-semibold text-[var(--ms-ink)]">
+                      {cell.value}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. Simple Explanation + Spoken Controls */}
+          <div className="space-y-3">
+            <h3 className="text-[1.125rem] font-semibold text-[var(--ms-ink)]">
+              {resultUi.notice.simpleExplanationHeading}
+            </h3>
+            <div
+              aria-live="polite"
+              className="rounded-2xl border-2 border-[var(--ms-accent)]/30 bg-[#FBF7F0] p-5 text-[1.1875rem] font-medium leading-[1.6] text-[var(--ms-ink)]"
+            >
+              {activeExplanation}
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={() => onSpeak(activeExplanation, result.targetLanguage)}
+                className="ms-btn-press inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-[var(--ms-accent)] px-6 py-3 text-base font-semibold text-[var(--ms-accent-ink)] hover:bg-[var(--ms-accent-hover)]"
+              >
+                <Play className="h-5 w-5" aria-hidden="true" />
+                {isSpeaking ? resultUi.notice.repeatNotice : resultUi.notice.readNoticeAloud}
+              </button>
+              <button
+                type="button"
+                onClick={onStopSpeech}
+                className="ms-btn-press inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-[#8A6420]/35 bg-[#FBF7F0] px-5 py-3 text-base font-semibold text-[var(--ms-ink)] hover:border-[var(--ms-danger-border)]"
+              >
+                <Square className="h-4 w-4" aria-hidden="true" />
+                {resultUi.notice.stopButton}
+              </button>
+              <VoiceWaveform active={isSpeaking || speechPhase === 'speaking'} bars={10} size="sm" barClassName="bg-[var(--ms-accent)]" className="sm:ml-2" />
+            </div>
+
+            {result.keyPoints.length > 0 && (
+              <div className="rounded-2xl border border-[#8A6420]/25 bg-[#F1E4C9]/45 p-5">
+                <ul className="list-disc space-y-1.5 pl-5 text-[1rem] leading-relaxed text-[var(--ms-ink)]">
+                  {result.keyPoints.map((point, idx) => (
+                    <li key={`${idx}-${point.slice(0, 12)}`}>{point}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Full Extracted Text (Collapsible verbatim OCR) */}
           <div className="space-y-3 border-t border-[#8A6420]/20 pt-4">
             <button
               type="button"
               onClick={() => setShowRawText((v) => !v)}
               aria-expanded={showRawText}
-              className="inline-flex min-h-[48px] items-center text-sm font-semibold text-[var(--ms-accent)] hover:underline"
+              className="inline-flex min-h-[48px] items-center text-[1rem] font-semibold text-[var(--ms-accent)] hover:underline"
             >
-              {showRawText ? 'Hide exact extracted text' : 'Show exact extracted text'}
+              {showRawText ? resultUi.notice.fullTextHide : resultUi.notice.fullTextShow}
             </button>
             {showRawText && (
               <pre className="whitespace-pre-wrap rounded-xl border border-[#8A6420]/25 bg-[#FBF7F0] p-4 font-mono text-xs leading-relaxed text-[var(--ms-ink)]">
-                {result.rawText || 'No verbatim text extracted.'}
+                {fullTextValue || 'No verbatim text extracted.'}
               </pre>
             )}
             <p className="text-xs text-[var(--ms-ink-muted)]">

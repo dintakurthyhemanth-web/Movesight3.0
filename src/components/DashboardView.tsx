@@ -153,7 +153,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div>
               <h2 className="text-lg font-bold text-[var(--ms-ink)]">Active Language</h2>
               <p className="text-xs text-[var(--ms-ink-muted)]">
-                Switch spoken guidance across 8 Indian languages.
+                Switch spoken guidance across English, Telugu, and Hindi.
               </p>
             </div>
             <button
